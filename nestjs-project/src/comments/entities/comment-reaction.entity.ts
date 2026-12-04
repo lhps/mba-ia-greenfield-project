@@ -13,7 +13,7 @@ import {
   REACTION_VALUE,
   REACTION_VALUE_ENUM_NAME,
   type ReactionValue,
-} from '../../videos/videos.constants';
+} from '../../reactions/reactions.constants';
 import { Comment } from './comment.entity';
 
 /** One like/dislike per user per comment, enforced by the composite PK (phase-06 TD-01). */

@@ -4,12 +4,13 @@ import {
   CommentNotFoundException,
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
-import type { ReactionStateDto } from '../videos/dto/reaction-state.dto';
-import { type ReactionTarget, writeReaction } from '../videos/reaction-writer';
+import type { ReactionStateDto } from '../reactions/dto/reaction-state.dto';
 import {
-  PROCESSING_STATUS,
-  type ReactionValue,
-} from '../videos/videos.constants';
+  type ReactionTarget,
+  writeReaction,
+} from '../reactions/reaction-writer';
+import { PROCESSING_STATUS } from '../videos/videos.constants';
+import { type ReactionValue } from '../reactions/reactions.constants';
 import { CommentAccessService } from './comment-access.service';
 
 export const COMMENT_REACTION_TARGET: ReactionTarget = {

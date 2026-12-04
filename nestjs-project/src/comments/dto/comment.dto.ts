@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   REACTION_VALUE,
   type ReactionValue,
-} from '../../videos/videos.constants';
+} from '../../reactions/reactions.constants';
 
 /** The comment author's channel. */
 export class CommentAuthorDto {

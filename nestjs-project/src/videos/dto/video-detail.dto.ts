@@ -2,13 +2,15 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   PROCESSING_STATUS,
   PUBLICATION_STATUS,
-  REACTION_VALUE,
   VISIBILITY,
   type ProcessingStatus,
   type PublicationStatus,
-  type ReactionValue,
   type Visibility,
 } from '../videos.constants';
+import {
+  REACTION_VALUE,
+  type ReactionValue,
+} from '../../reactions/reactions.constants';
 
 export class VideoCategoryDto {
   @ApiProperty({ example: 'musica' })

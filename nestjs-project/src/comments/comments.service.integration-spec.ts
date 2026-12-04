@@ -13,6 +13,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { generatePublicId } from '../videos/public-id.util';
 import { VideoAccessService } from '../videos/video-access.service';
+import { VideoCountersService } from '../videos/video-counters.service';
 import { CommentAccessService } from './comment-access.service';
 import { CommentsService } from './comments.service';
 import { CommentReaction } from './entities/comment-reaction.entity';
@@ -46,7 +47,12 @@ describe('CommentsService (integration)', () => {
         ),
         TypeOrmModule.forFeature([Video]),
       ],
-      providers: [CommentsService, CommentAccessService, VideoAccessService],
+      providers: [
+        CommentsService,
+        CommentAccessService,
+        VideoAccessService,
+        VideoCountersService,
+      ],
     }).compile();
     service = module.get(CommentsService);
     dataSource = module.get(DataSource);

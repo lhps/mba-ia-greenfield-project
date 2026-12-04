@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
-import { REACTION_VALUE, type ReactionValue } from '../videos.constants';
+import { REACTION_VALUE, type ReactionValue } from '../reactions.constants';
 
 /** Body of `PUT /videos/:id/reaction` and `PUT /comments/:id/reaction`. */
 export class SetReactionDto {

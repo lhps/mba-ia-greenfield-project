@@ -13,6 +13,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { generatePublicId } from '../videos/public-id.util';
 import { VideoAccessService } from '../videos/video-access.service';
+import { VideoCountersService } from '../videos/video-counters.service';
 import { CommentAccessService } from './comment-access.service';
 import { CommentReactionsService } from './comment-reactions.service';
 import { CommentsService } from './comments.service';
@@ -55,6 +56,7 @@ describe('CommentReactionsService (integration)', () => {
         CommentsService,
         CommentAccessService,
         VideoAccessService,
+        VideoCountersService,
       ],
     }).compile();
     reactions = module.get(CommentReactionsService);

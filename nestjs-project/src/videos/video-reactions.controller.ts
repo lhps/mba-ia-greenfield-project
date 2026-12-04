@@ -18,8 +18,8 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
-import { ReactionStateDto } from './dto/reaction-state.dto';
-import { SetReactionDto } from './dto/set-reaction.dto';
+import { ReactionStateDto } from '../reactions/dto/reaction-state.dto';
+import { SetReactionDto } from '../reactions/dto/set-reaction.dto';
 import { VideoReactionsService } from './video-reactions.service';
 
 const errorSchema = { $ref: getSchemaPath(ApiErrorEnvelope) };

@@ -8,6 +8,7 @@ import {
 } from '../common/exceptions/domain.exception';
 import { Video } from '../videos/entities/video.entity';
 import { VideoAccessService } from '../videos/video-access.service';
+import { VideoCountersService } from '../videos/video-counters.service';
 import { PROCESSING_STATUS } from '../videos/videos.constants';
 import { CommentAccessService } from './comment-access.service';
 import { CommentsService } from './comments.service';
@@ -86,6 +87,8 @@ describe('CommentsService', () => {
         CommentsService,
         // Same-module collaborator: real instance over the mocked DataSource / VideoAccessService.
         CommentAccessService,
+        // Videos-owned counter writer: real instance, it only uses the given manager.
+        VideoCountersService,
         { provide: VideoAccessService, useValue: access },
         { provide: DataSource, useValue: dataSource },
       ],

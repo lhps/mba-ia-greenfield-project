@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { REACTION_VALUE, type ReactionValue } from './videos.constants';
+import { REACTION_VALUE, type ReactionValue } from './reactions.constants';
 
 /** Tables of one reaction target: the reaction rows and the row holding the counters. */
 export interface ReactionTarget {
@@ -7,12 +7,6 @@ export interface ReactionTarget {
   targetColumn: string;
   counterTable: string;
 }
-
-export const VIDEO_REACTION_TARGET: ReactionTarget = {
-  reactionTable: 'video_reactions',
-  targetColumn: 'video_id',
-  counterTable: 'videos',
-};
 
 export interface ReactionCounterDeltas {
   like: number;

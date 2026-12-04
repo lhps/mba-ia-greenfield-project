@@ -17,6 +17,7 @@ import { VideoListingService } from './video-listing.service';
 import { VideoManagementService } from './video-management.service';
 import { VideoProcessingQueue } from './video-processing.queue';
 import { VideoReactionsController } from './video-reactions.controller';
+import { VideoCountersService } from './video-counters.service';
 import { VideoReactionsService } from './video-reactions.service';
 import { VideoThumbnailService } from './video-thumbnail.service';
 import { VideoUploadService } from './video-upload.service';
@@ -53,8 +54,10 @@ import { VideosService } from './videos.service';
     VideoThumbnailService,
     VideoListingService,
     VideoReactionsService,
+    VideoCountersService,
   ],
-  // VideoAccessService: read rule reused by view counting in ViewsModule.
-  exports: [VideoProcessingQueue, VideoAccessService],
+  // VideoAccessService: read rule reused by view counting and comments.
+  // VideoCountersService: comment_count deltas written by CommentsModule.
+  exports: [VideoProcessingQueue, VideoAccessService, VideoCountersService],
 })
 export class VideosModule {}

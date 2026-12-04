@@ -4,7 +4,7 @@ import {
   CommentNotFoundException,
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
-import { writeReaction } from '../videos/reaction-writer';
+import { writeReaction } from '../reactions/reaction-writer';
 import { PROCESSING_STATUS } from '../videos/videos.constants';
 import { CommentAccessService } from './comment-access.service';
 import {
@@ -13,7 +13,7 @@ import {
 } from './comment-reactions.service';
 import type { Comment } from './entities/comment.entity';
 
-jest.mock('../videos/reaction-writer', () => ({
+jest.mock('../reactions/reaction-writer', () => ({
   writeReaction: jest.fn(),
 }));
 

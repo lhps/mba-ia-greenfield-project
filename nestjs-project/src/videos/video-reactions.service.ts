@@ -1,11 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { VideoNotReadyException } from '../common/exceptions/domain.exception';
-import type { ReactionStateDto } from './dto/reaction-state.dto';
+import type { ReactionStateDto } from '../reactions/dto/reaction-state.dto';
 import type { Video } from './entities/video.entity';
-import { VIDEO_REACTION_TARGET, writeReaction } from './reaction-writer';
+import {
+  type ReactionTarget,
+  writeReaction,
+} from '../reactions/reaction-writer';
 import { VideoAccessService } from './video-access.service';
-import { PROCESSING_STATUS, type ReactionValue } from './videos.constants';
+import { PROCESSING_STATUS } from './videos.constants';
+import { type ReactionValue } from '../reactions/reactions.constants';
+
+const VIDEO_REACTION_TARGET: ReactionTarget = {
+  reactionTable: 'video_reactions',
+  targetColumn: 'video_id',
+  counterTable: 'videos',
+};
 
 @Injectable()
 export class VideoReactionsService {

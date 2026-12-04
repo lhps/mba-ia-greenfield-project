@@ -10,7 +10,8 @@ import { VideoReaction } from './entities/video-reaction.entity';
 import type { Video } from './entities/video.entity';
 import { ThumbnailUrlResolver } from './thumbnail-url.resolver';
 import { VideoAccessService } from './video-access.service';
-import { PROCESSING_STATUS, type ReactionValue } from './videos.constants';
+import { PROCESSING_STATUS } from './videos.constants';
+import { type ReactionValue } from '../reactions/reactions.constants';
 
 @Injectable()
 export class VideosService {

@@ -5,12 +5,10 @@ import {
   CommentNotFoundException,
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
-import { Video } from '../videos/entities/video.entity';
 import { VideoAccessService } from '../videos/video-access.service';
-import {
-  PROCESSING_STATUS,
-  type ReactionValue,
-} from '../videos/videos.constants';
+import { VideoCountersService } from '../videos/video-counters.service';
+import { PROCESSING_STATUS } from '../videos/videos.constants';
+import { type ReactionValue } from '../reactions/reactions.constants';
 import { CommentAccessService } from './comment-access.service';
 import {
   decodeCommentCursor,
@@ -54,6 +52,7 @@ export class CommentsService {
   constructor(
     private readonly access: VideoAccessService,
     private readonly commentAccess: CommentAccessService,
+    private readonly videoCounters: VideoCountersService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -83,7 +82,7 @@ export class CommentsService {
         parent_id: rootId,
         body: input.body,
       });
-      await manager.increment(Video, { id: video.id }, 'comment_count', 1);
+      await this.videoCounters.adjustCommentCount(manager, video.id, 1);
       if (rootId) {
         await manager.increment(Comment, { id: rootId }, 'reply_count', 1);
       }
@@ -197,11 +196,10 @@ export class CommentsService {
           await manager.decrement(Comment, { id: root.id }, 'reply_count', 1);
         }
       }
-      await manager.decrement(
-        Video,
-        { id: comment.video_id },
-        'comment_count',
-        1,
+      await this.videoCounters.adjustCommentCount(
+        manager,
+        comment.video_id,
+        -1,
       );
     });
   }
