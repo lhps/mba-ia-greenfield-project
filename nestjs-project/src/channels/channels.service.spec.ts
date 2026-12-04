@@ -217,9 +217,9 @@ describe('ChannelsService', () => {
       expect(result.nickname).toBe('same');
       expect(result.nickname_changed_at).toBeNull();
       expect(result.next_nickname_change_at).toBeNull();
-      expect(repo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ nickname_changed_at: null }),
-      );
+      // Nothing but the id is written: no cooldown starts and the
+      // concurrently maintained subscriber_count is never overwritten.
+      expect(repo.save).toHaveBeenCalledWith({ id: channel.id });
     });
 
     it('allows the current nickname while in cooldown (no-op)', async () => {

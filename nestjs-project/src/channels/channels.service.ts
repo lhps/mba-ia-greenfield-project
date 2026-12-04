@@ -91,6 +91,7 @@ export class ChannelsService {
   ): Promise<ChannelProfileDto> {
     const channel = await this.findOwnOrFail(userId);
     const now = new Date();
+    const changes: Partial<Channel> = {};
 
     if (dto.nickname !== undefined && dto.nickname !== channel.nickname) {
       if (RESERVED_NICKNAMES.has(dto.nickname)) {
@@ -99,15 +100,19 @@ export class ChannelsService {
       if (this.cooldownEndsAt(channel, now) !== null) {
         throw new NicknameChangeCooldownException();
       }
-      channel.nickname = dto.nickname;
-      channel.nickname_changed_at = now;
+      changes.nickname = dto.nickname;
+      changes.nickname_changed_at = now;
     }
-    if (dto.name !== undefined) channel.name = dto.name;
-    if (dto.description !== undefined) channel.description = dto.description;
+    if (dto.name !== undefined) changes.name = dto.name;
+    if (dto.description !== undefined) changes.description = dto.description;
 
     try {
-      const saved = await this.dataSource.getRepository(Channel).save(channel);
-      return this.toChannelProfile(saved, now);
+      // Only the edited columns are written: saving the whole entity would
+      // overwrite `subscriber_count`, which subscriptions change concurrently.
+      await this.dataSource
+        .getRepository(Channel)
+        .save({ id: channel.id, ...changes });
+      return this.toChannelProfile(Object.assign(channel, changes), now);
     } catch (err) {
       if (isPgUniqueViolationOnColumn(err, NICKNAME_COLUMN)) {
         throw new NicknameTakenException();
