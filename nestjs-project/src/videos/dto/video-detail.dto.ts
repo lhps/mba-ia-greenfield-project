@@ -7,6 +7,10 @@ import {
   type PublicationStatus,
   type Visibility,
 } from '../videos.constants';
+import {
+  REACTION_VALUE,
+  type ReactionValue,
+} from '../../reactions/reactions.constants';
 
 export class VideoCategoryDto {
   @ApiProperty({ example: 'musica' })
@@ -27,6 +31,14 @@ export class VideoChannelDto {
 
   @ApiProperty({ example: 'My Channel' })
   name: string;
+
+  @ApiProperty({ type: 'integer', example: 0 })
+  subscriber_count: number;
+
+  @ApiProperty({
+    description: 'Whether the caller follows the channel; false when anonymous',
+  })
+  is_subscribed: boolean;
 }
 
 /** Shared `VideoDetail` shape — never carries internal ids or storage keys. */
@@ -80,6 +92,19 @@ export class VideoDetailDto {
 
   @ApiProperty({ type: 'integer', example: 0 })
   view_count: number;
+
+  @ApiProperty({ type: 'integer', example: 0 })
+  like_count: number;
+
+  @ApiProperty({ type: 'integer', example: 0 })
+  comment_count: number;
+
+  @ApiProperty({
+    enum: Object.values(REACTION_VALUE),
+    nullable: true,
+    description: "Caller's reaction; null when anonymous",
+  })
+  my_reaction: ReactionValue | null;
 
   @ApiProperty({ type: VideoChannelDto })
   channel: VideoChannelDto;

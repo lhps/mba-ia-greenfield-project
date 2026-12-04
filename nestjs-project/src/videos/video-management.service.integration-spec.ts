@@ -25,6 +25,9 @@ import { generatePublicId } from './public-id.util';
 import { ThumbnailUrlResolver } from './thumbnail-url.resolver';
 import { VideoAccessService } from './video-access.service';
 import { VideoManagementService } from './video-management.service';
+import { Subscription } from '../channels/entities/subscription.entity';
+import { SubscriptionsService } from '../channels/subscriptions.service';
+import { VideoReaction } from './entities/video-reaction.entity';
 import { VideosService } from './videos.service';
 
 describe('VideoManagementService (integration)', () => {
@@ -43,11 +46,20 @@ describe('VideoManagementService (integration)', () => {
         }),
         TypeOrmModule.forRoot(
           createTestDataSource(
-            [User, Channel, RefreshToken, VerificationToken, Video, Category],
+            [
+              User,
+              Channel,
+              RefreshToken,
+              VerificationToken,
+              Video,
+              Category,
+              Subscription,
+              VideoReaction,
+            ],
             { synchronize: false },
           ).options,
         ),
-        TypeOrmModule.forFeature([Video]),
+        TypeOrmModule.forFeature([Video, VideoReaction]),
         CategoriesModule,
         StorageModule,
       ],
@@ -56,6 +68,7 @@ describe('VideoManagementService (integration)', () => {
         VideoAccessService,
         VideosService,
         ThumbnailUrlResolver,
+        SubscriptionsService,
       ],
     }).compile();
     service = module.get(VideoManagementService);
@@ -254,5 +267,73 @@ describe('VideoManagementService (integration)', () => {
       expect(stored.publication_status).toBe('draft');
       expect(stored.published_at).toBeNull();
     }
+  });
+
+  describe('concurrent counter updates', () => {
+    // Simulates a reaction/comment/view committing between the owner's read
+    // and write: counters are bumped right after the row is loaded.
+    function bumpCountersAfterLoad(): jest.SpyInstance {
+      const access = module.get(VideoAccessService);
+      const original = access.findOwnedOrFail.bind(
+        access,
+      ) as VideoAccessService['findOwnedOrFail'];
+      return jest
+        .spyOn(access, 'findOwnedOrFail')
+        .mockImplementation(async (...args) => {
+          const loaded = await original(...args);
+          await dataSource.query(
+            `UPDATE "videos"
+                SET "like_count" = "like_count" + 1,
+                    "dislike_count" = "dislike_count" + 1,
+                    "comment_count" = "comment_count" + 1,
+                    "view_count" = "view_count" + 1
+              WHERE "id" = $1`,
+            [loaded.id],
+          );
+          return loaded;
+        });
+    }
+
+    const expectCountersBumped = async (id: string) => {
+      const stored = await reload(id);
+      expect(stored).toMatchObject({
+        like_count: 1,
+        dislike_count: 1,
+        comment_count: 1,
+        view_count: 1,
+      });
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('should not overwrite counters changed concurrently with an edit', async () => {
+      const video = await seedVideo();
+      bumpCountersAfterLoad();
+
+      await service.update(video.public_id, userId, { title: 'Editado' });
+
+      const stored = await reload(video.id);
+      expect(stored.title).toBe('Editado');
+      await expectCountersBumped(video.id);
+    });
+
+    it('should not overwrite counters changed concurrently with publish and unpublish', async () => {
+      const games = await categoryBySlug('jogos');
+      const video = await seedVideo({ category_id: games.id });
+      bumpCountersAfterLoad();
+
+      await service.publish(video.public_id, userId);
+      expect((await reload(video.id)).publication_status).toBe('published');
+      await expectCountersBumped(video.id);
+
+      await dataSource.query(
+        `UPDATE "videos" SET "like_count" = 0, "dislike_count" = 0,
+                "comment_count" = 0, "view_count" = 0 WHERE "id" = $1`,
+        [video.id],
+      );
+      await service.unpublish(video.public_id, userId);
+      expect((await reload(video.id)).publication_status).toBe('draft');
+      await expectCountersBumped(video.id);
+    });
   });
 });

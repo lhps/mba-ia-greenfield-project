@@ -9,6 +9,7 @@ import { User } from '../users/entities/user.entity';
 import { NicknameTakenException } from '../common/exceptions/domain.exception';
 import { NICKNAME_CHANGE_COOLDOWN_MS } from './channels.constants';
 import { ChannelsService } from './channels.service';
+import { SubscriptionsService } from './subscriptions.service';
 import { Channel } from './entities/channel.entity';
 import { Video } from '../videos/entities/video.entity';
 import { Category } from '../categories/entities/category.entity';
@@ -33,7 +34,10 @@ describe('ChannelsService (integration)', () => {
     await dataSource.initialize();
     userRepository = dataSource.getRepository(User);
     channelRepository = dataSource.getRepository(Channel);
-    channelsService = new ChannelsService(dataSource);
+    channelsService = new ChannelsService(
+      dataSource,
+      new SubscriptionsService(dataSource),
+    );
   });
 
   afterAll(async () => {
@@ -162,6 +166,40 @@ describe('ChannelsService (integration)', () => {
       expect(profile.next_nickname_change_at).toBe(
         new Date(changedAt + NICKNAME_CHANGE_COOLDOWN_MS).toISOString(),
       );
+    });
+  });
+
+  describe('concurrent subscriber_count updates', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('does not overwrite a subscriber_count changed concurrently with a profile edit', async () => {
+      const owner = await createUser();
+      await channelsService.createChannel(owner.id, 'owner@example.com');
+      type OwnLookup = { findOwnOrFail(userId: string): Promise<Channel> };
+      const service = channelsService as unknown as OwnLookup;
+      const original = service.findOwnOrFail.bind(
+        service,
+      ) as OwnLookup['findOwnOrFail'];
+      // A subscribe commits between the owner's read and write.
+      jest
+        .spyOn(service, 'findOwnOrFail')
+        .mockImplementation(async (userId: string) => {
+          const loaded = await original(userId);
+          await channelRepository.increment(
+            { id: loaded.id },
+            'subscriber_count',
+            1,
+          );
+          return loaded;
+        });
+
+      await channelsService.updateProfile(owner.id, { name: 'Renamed' });
+
+      const persisted = await channelRepository.findOneByOrFail({
+        user_id: owner.id,
+      });
+      expect(persisted.name).toBe('Renamed');
+      expect(persisted.subscriber_count).toBe(1);
     });
   });
 });

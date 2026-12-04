@@ -40,17 +40,18 @@ export class VideoManagementService {
       category: true,
     });
 
+    const changes: Partial<Video> = {};
     if (dto.category !== undefined) {
       const category = await this.resolveCategory(video, dto.category);
       video.category = category;
-      video.category_id = category ? category.id : null;
+      changes.category_id = category ? category.id : null;
     }
-    if (dto.title !== undefined) video.title = dto.title;
-    if (dto.description !== undefined) video.description = dto.description;
-    if (dto.visibility !== undefined) video.visibility = dto.visibility;
+    if (dto.title !== undefined) changes.title = dto.title;
+    if (dto.description !== undefined) changes.description = dto.description;
+    if (dto.visibility !== undefined) changes.visibility = dto.visibility;
 
-    const saved = await this.videos.save(video);
-    return this.videosService.toVideoDetail(saved);
+    await this.saveChanges(video, changes);
+    return this.videosService.toVideoDetail(video, userId);
   }
 
   /**
@@ -70,13 +71,14 @@ export class VideoManagementService {
       throw new PublishRequirementsNotMetException();
     }
     if (video.publication_status === PUBLICATION_STATUS.PUBLISHED) {
-      return this.videosService.toVideoDetail(video);
+      return this.videosService.toVideoDetail(video, userId);
     }
 
-    video.publication_status = PUBLICATION_STATUS.PUBLISHED;
-    video.published_at ??= new Date();
-    const saved = await this.videos.save(video);
-    return this.videosService.toVideoDetail(saved);
+    await this.saveChanges(video, {
+      publication_status: PUBLICATION_STATUS.PUBLISHED,
+      published_at: video.published_at ?? new Date(),
+    });
+    return this.videosService.toVideoDetail(video, userId);
   }
 
   /**
@@ -89,12 +91,27 @@ export class VideoManagementService {
     });
 
     if (video.publication_status === PUBLICATION_STATUS.DRAFT) {
-      return this.videosService.toVideoDetail(video);
+      return this.videosService.toVideoDetail(video, userId);
     }
 
-    video.publication_status = PUBLICATION_STATUS.DRAFT;
-    const saved = await this.videos.save(video);
-    return this.videosService.toVideoDetail(saved);
+    await this.saveChanges(video, {
+      publication_status: PUBLICATION_STATUS.DRAFT,
+    });
+    return this.videosService.toVideoDetail(video, userId);
+  }
+
+  /**
+   * Persists only the given columns and mirrors them onto the loaded entity.
+   * Saving the whole entity would write back its stale social counters
+   * (`like_count`, `comment_count`, ...), which other transactions change
+   * with atomic deltas while this request runs.
+   */
+  private async saveChanges(
+    video: Video,
+    changes: Partial<Video>,
+  ): Promise<void> {
+    await this.videos.save({ id: video.id, ...changes });
+    Object.assign(video, changes);
   }
 
   private async resolveCategory(

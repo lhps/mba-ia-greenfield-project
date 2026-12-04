@@ -14,11 +14,12 @@ import { VideosService } from './videos.service';
 
 describe('VideoManagementService', () => {
   let service: VideoManagementService;
-  const repo = { save: jest.fn<Promise<Video>, [Video]>() };
-  const savedVideo = (): Video => repo.save.mock.calls[0][0];
+  const repo = { save: jest.fn<Promise<Partial<Video>>, [Partial<Video>]>() };
   const access = { findOwnedOrFail: jest.fn() };
   const categories = { findBySlug: jest.fn() };
-  const videosService = { toVideoDetail: jest.fn() };
+  const videosService = { toVideoDetail: jest.fn<Promise<unknown>, [Video]>() };
+  /** The entity, with the persisted changes applied, handed to the mapper. */
+  const savedVideo = (): Video => videosService.toVideoDetail.mock.calls[0][0];
   const music = { id: 'cat-music', slug: 'musica', name: 'Música' };
   const games = { id: 'cat-games', slug: 'jogos', name: 'Jogos' };
 
@@ -38,7 +39,7 @@ describe('VideoManagementService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    repo.save.mockImplementation((video: Video) => Promise.resolve(video));
+    repo.save.mockImplementation((changes) => Promise.resolve(changes));
     videosService.toVideoDetail.mockResolvedValue({ public_id: 'AbC_def-123' });
     const module = await Test.createTestingModule({
       providers: [
@@ -71,6 +72,12 @@ describe('VideoManagementService', () => {
       title: 'New title',
     });
 
+    // Only the edited column is written, so concurrently changed counters
+    // (like_count, comment_count, ...) are never overwritten.
+    expect(repo.save).toHaveBeenCalledWith({
+      id: 'internal-id',
+      title: 'New title',
+    });
     const saved = savedVideo();
     expect(saved).toMatchObject({
       title: 'New title',
@@ -80,7 +87,7 @@ describe('VideoManagementService', () => {
       visibility: 'public',
     });
     expect(categories.findBySlug).not.toHaveBeenCalled();
-    expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved);
+    expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved, 'owner');
     expect(result).toEqual({ public_id: 'AbC_def-123' });
   });
 
@@ -216,11 +223,16 @@ describe('VideoManagementService', () => {
         'owner',
         { category: true },
       );
+      expect(repo.save).toHaveBeenCalledWith({
+        id: 'internal-id',
+        publication_status: 'published',
+        published_at: expect.any(Date) as Date,
+      });
       const saved = savedVideo();
       expect(saved.publication_status).toBe('published');
       expect(saved.published_at).toBeInstanceOf(Date);
       expect(saved.published_at?.getTime()).toBeGreaterThanOrEqual(before);
-      expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved);
+      expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved, 'owner');
     });
 
     it('should keep the first published_at when re-publishing a draft', async () => {
@@ -252,7 +264,7 @@ describe('VideoManagementService', () => {
 
       expect(repo.save).not.toHaveBeenCalled();
       expect(video.published_at).toBe(firstPublishedAt);
-      expect(videosService.toVideoDetail).toHaveBeenCalledWith(video);
+      expect(videosService.toVideoDetail).toHaveBeenCalledWith(video, 'owner');
     });
   });
 
@@ -270,12 +282,16 @@ describe('VideoManagementService', () => {
 
       await service.unpublish('AbC_def-123', 'owner');
 
+      expect(repo.save).toHaveBeenCalledWith({
+        id: 'internal-id',
+        publication_status: 'draft',
+      });
       const saved = savedVideo();
       expect(saved).toMatchObject({
         publication_status: 'draft',
         published_at: firstPublishedAt,
       });
-      expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved);
+      expect(videosService.toVideoDetail).toHaveBeenCalledWith(saved, 'owner');
     });
 
     it('should return a draft unchanged without persisting', async () => {
@@ -285,7 +301,7 @@ describe('VideoManagementService', () => {
       await service.unpublish('AbC_def-123', 'owner');
 
       expect(repo.save).not.toHaveBeenCalled();
-      expect(videosService.toVideoDetail).toHaveBeenCalledWith(video);
+      expect(videosService.toVideoDetail).toHaveBeenCalledWith(video, 'owner');
     });
 
     it('should propagate access denial without persisting', async () => {
