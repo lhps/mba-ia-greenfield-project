@@ -45,7 +45,7 @@ test.describe("video-watch", () => {
     await expect(page.getByText(/^10K views • .+ ago$/)).toBeVisible()
 
     // Description collapsed with "Show more".
-    await expect(page.getByRole("button", { name: "Show more" })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveAttribute(
       "aria-expanded",
       "false"
     )

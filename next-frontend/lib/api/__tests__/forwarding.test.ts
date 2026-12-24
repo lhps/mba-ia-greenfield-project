@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientForwardingHeaders, sessionAuthHeader } from "../forwarding";
+import { clientForwardingHeaders, paginationQuery, sessionAuthHeader } from "../forwarding";
 
 function request(headers: Record<string, string>) {
   return new Request("http://localhost/api/videos/abcDEF12345/views", {
@@ -52,5 +52,23 @@ describe("clientForwardingHeaders", () => {
   it("does not emit an empty X-Forwarded-For for a blank header", () => {
     const headers = clientForwardingHeaders(request({ "x-forwarded-for": " , " }));
     expect(headers).not.toHaveProperty("X-Forwarded-For");
+  });
+});
+
+describe("paginationQuery", () => {
+  const list = (search: string) =>
+    paginationQuery(new Request(`http://localhost/api/videos/abcDEF12345/comments${search}`));
+
+  it("forwards cursor verbatim and limit as a number", () => {
+    expect(list("?cursor=abc%3D%3D&limit=5")).toEqual({ cursor: "abc==", limit: 5 });
+  });
+
+  it("omits absent or empty params", () => {
+    expect(list("")).toEqual({});
+    expect(list("?cursor=&limit=")).toEqual({});
+  });
+
+  it("keeps a non-numeric limit as NaN so the API rejects it", () => {
+    expect(list("?limit=abc").limit).toBeNaN();
   });
 });

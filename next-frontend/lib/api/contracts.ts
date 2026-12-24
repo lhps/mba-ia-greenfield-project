@@ -77,3 +77,45 @@ export type PresignedUrl =
 // Pass-through: ChannelProfileDto (GET /channels/me) — read by the login BFF to seal the session channelSlug.
 export type ChannelProfile =
   paths["/channels/me"]["get"]["responses"][200]["content"]["application/json"];
+
+// ─── Social: reactions ────────────────────────────────────────────────────────
+
+// Request body for PUT /videos/{id}/reaction and PUT /comments/{id}/reaction — { value: "like" | "dislike" }.
+export type SetReactionDto =
+  paths["/videos/{id}/reaction"]["put"]["requestBody"]["content"]["application/json"];
+
+// Pass-through: ReactionStateDto (PUT/DELETE reaction on a video or comment) — { like_count, my_reaction }.
+export type ReactionState =
+  paths["/videos/{id}/reaction"]["put"]["responses"][200]["content"]["application/json"];
+
+export type ReactionValue = SetReactionDto["value"];
+
+// ─── Social: comments ─────────────────────────────────────────────────────────
+
+// Request body for POST /videos/{id}/comments — { body, parent_id? }.
+export type CreateCommentDto =
+  paths["/videos/{id}/comments"]["post"]["requestBody"]["content"]["application/json"];
+
+// Pass-through: CommentDto (POST /videos/{id}/comments 201).
+export type Comment =
+  paths["/videos/{id}/comments"]["post"]["responses"][201]["content"]["application/json"];
+
+// Pass-through: CommentPageDto (GET /videos/{id}/comments and /comments/{id}/replies) — { items, next_cursor }.
+export type CommentPage =
+  paths["/videos/{id}/comments"]["get"]["responses"][200]["content"]["application/json"];
+
+// ─── Social: subscriptions ────────────────────────────────────────────────────
+
+// Pass-through: SubscriptionStateDto (PUT/DELETE /channels/{nickname}/subscription) — { subscriber_count, is_subscribed }.
+export type SubscriptionState =
+  paths["/channels/{nickname}/subscription"]["put"]["responses"][200]["content"]["application/json"];
+
+// Pass-through: SubscribedChannelPageDto (GET /me/subscriptions) — { items, next_cursor }.
+export type SubscribedChannelPage =
+  paths["/me/subscriptions"]["get"]["responses"][200]["content"]["application/json"];
+
+export type SubscribedChannel = SubscribedChannelPage["items"][number];
+
+// Pass-through: PublicVideoPageDto (GET /me/subscriptions/videos) — { items: PublicVideoDto[], next_cursor }.
+export type PublicVideoPage =
+  paths["/me/subscriptions/videos"]["get"]["responses"][200]["content"]["application/json"];

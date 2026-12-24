@@ -25,7 +25,12 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>
 
-function LoginForm({ className, ...props }: React.ComponentProps<"form">) {
+type LoginFormProps = React.ComponentProps<"form"> & {
+  // Already-validated return path (see lib/auth/safe-next.ts); null keeps the default flow.
+  next?: string | null
+}
+
+function LoginForm({ className, next = null, ...props }: LoginFormProps) {
   const router = useRouter()
   const {
     register,
@@ -52,7 +57,10 @@ function LoginForm({ className, ...props }: React.ComponentProps<"form">) {
 
     // On 200 the BFF has already sealed the iron-session cookie (tokens never
     // cross to the browser, per TD-02). Refresh so server chrome reflects the
-    // authenticated session (per phase-02-auth-frontend/TD-06).
+    // authenticated session (per phase-02-auth-frontend/TD-06). With a valid `next`,
+    // return to the page that sent the viewer here (per phase-06-social-interactions-frontend/TD-03);
+    // replace keeps /login out of the back stack.
+    if (next) router.replace(next)
     router.refresh()
   }
 

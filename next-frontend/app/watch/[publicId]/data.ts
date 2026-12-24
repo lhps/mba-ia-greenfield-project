@@ -2,7 +2,7 @@ import "server-only"
 
 import { cache } from "react"
 
-import type { PresignedUrl, PublicVideo, VideoDetail } from "@/lib/api/contracts"
+import type { CommentPage, PresignedUrl, PublicVideo, VideoDetail } from "@/lib/api/contracts"
 import { sessionAuthHeader } from "@/lib/api/forwarding"
 import { upstream } from "@/lib/api/upstream"
 import { getSession } from "@/lib/auth/session"
@@ -46,4 +46,16 @@ export async function getStreamUrl(publicId: string): Promise<PresignedUrl | nul
     cache: "no-store",
   })
   return error ? null : data
+}
+
+// First page of root comments, newest first; bearer when logged in so `my_reaction` is filled
+// (per phase-06-social-interactions-frontend/TD-02).
+export async function getFirstCommentsPage(publicId: string): Promise<CommentPage> {
+  const { data, error, response } = await upstream.GET("/videos/{id}/comments", {
+    params: { path: { id: publicId } },
+    headers: await authHeaders(),
+    cache: "no-store",
+  })
+  if (error) throw new Error(`GET /videos/${publicId}/comments failed with ${response.status}`)
+  return data
 }
