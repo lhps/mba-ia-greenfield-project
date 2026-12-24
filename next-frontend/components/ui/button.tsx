@@ -32,7 +32,7 @@ const buttonVariants = cva(
           "min-w-0 bg-transparent text-link underline-offset-4 hover:underline hover:opacity-100",
       },
       size: {
-        sm: "gap-2 rounded-[var(--radius-3)] px-4 py-2 text-label-md [&_svg:not([class*='size-'])]:size-5",
+        sm: "gap-2 rounded-[var(--radius-full)] px-4 py-2 text-label-md [&_svg:not([class*='size-'])]:size-5",
         md: "gap-2 rounded-[var(--radius-4)] px-6 py-2 text-label-lg [&_svg:not([class*='size-'])]:size-6",
         lg: "gap-3 rounded-[var(--radius-full)] px-12 py-1.5 text-label-xl [&_svg:not([class*='size-'])]:size-8",
         icon: "min-w-0 size-9 rounded-[var(--radius-3)]",

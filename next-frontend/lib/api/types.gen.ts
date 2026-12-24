@@ -233,9 +233,53 @@ export interface paths {
         };
         /**
          * Get a public channel page header
-         * @description Returns the public information of the channel with this nickname (case-insensitive): nickname, name, description and creation date. Anonymous access.
+         * @description Returns the public information of the channel with this nickname (case-insensitive): nickname, name, description, creation date and subscriber count. Anonymous access; with a valid bearer token `is_subscribed` tells whether the caller follows the channel (false for anonymous callers or an invalid/expired token).
          */
         get: operations["ChannelsController_getByNickname"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{nickname}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscribe to a channel
+         * @description Follows the channel with this nickname (case-insensitive). Idempotent: following it again changes nothing. Following your own channel is rejected.
+         */
+        put: operations["ChannelSubscriptionsController_subscribe"];
+        post?: never;
+        /**
+         * Unsubscribe from a channel
+         * @description Stops following the channel. Idempotent: without a subscription the count is unchanged.
+         */
+        delete: operations["ChannelSubscriptionsController_unsubscribe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the channels I follow
+         * @description Most recent subscription first, with keyset pagination: pass the previous `next_cursor` as `cursor` (null on the last page). Empty when the caller follows no channel.
+         */
+        get: operations["MeSubscriptionsController_listMine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -313,7 +357,7 @@ export interface paths {
         };
         /**
          * Get a video by its unique URL id
-         * @description Returns the VideoDetail shape. Published videos (public or unlisted) are readable by anyone with the link; a draft is readable only by its owner. Optional bearer token: when valid it identifies the owner, when missing, invalid or expired the caller is treated as anonymous. `:id` is the video public_id. Carries `view_count` and the owning `channel { nickname, name }`; the frontend compares `channel.nickname` with the session channelSlug to decide whether to show the download button.
+         * @description Returns the VideoDetail shape. Published videos (public or unlisted) are readable by anyone with the link; a draft is readable only by its owner. Optional bearer token: when valid it identifies the owner, when missing, invalid or expired the caller is treated as anonymous. `:id` is the video public_id. Carries `view_count`, `like_count`, `comment_count` and the owning `channel { nickname, name, subscriber_count }`; the frontend compares `channel.nickname` with the session channelSlug to decide whether to show the download button. Viewer state: `my_reaction` (the caller's like/dislike) and `channel.is_subscribed` — null / false when anonymous.
          */
         get: operations["VideosController_findOne"];
         put?: never;
@@ -488,6 +532,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{id}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Like or dislike a video
+         * @description Sets the caller's reaction on the video. Idempotent: setting the current value again changes nothing. Returns the like count and the caller reaction — the dislike count is never exposed. `:id` is the video public_id.
+         */
+        put: operations["VideoReactionsController_set"];
+        post?: never;
+        /**
+         * Remove my reaction from a video
+         * @description Clears the caller's reaction. Idempotent: without a reaction the counts are unchanged. `:id` is the video public_id.
+         */
+        delete: operations["VideoReactionsController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/subscriptions/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest videos of the channels I follow
+         * @description Published, public and ready videos of every followed channel, newest published_at first, in the same card shape and keyset pagination as GET /channels/:nickname/videos. Empty when the caller follows no channel.
+         */
+        get: operations["SubscriptionFeedController_listFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -523,6 +611,94 @@ export interface paths {
          */
         post: operations["VideoViewsController_record"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the top-level comments of a video
+         * @description Newest first with keyset pagination: pass the previous `next_cursor` as `cursor` (null on the last page). Each comment carries its `reply_count`; a deleted comment stays as a placeholder (`deleted: true`) only while it has replies. `my_reaction` is filled when a valid bearer token is sent. `:id` is the video public_id.
+         */
+        get: operations["CommentsController_listRoots"];
+        put?: never;
+        /**
+         * Comment on a video or answer a comment
+         * @description The body is trimmed (1–2000 characters). With `parent_id` the comment answers another one; answering a reply attaches the new comment to that reply's top-level comment (one reply level). Limited per user to COMMENT_RATE_LIMIT comments per COMMENT_RATE_TTL_SECONDS (default 10 per 60 s). `:id` is the video public_id.
+         */
+        post: operations["CommentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the replies of a top-level comment
+         * @description Oldest first with keyset pagination (`cursor` / `next_cursor`). `my_reaction` is filled when a valid bearer token is sent. `:id` is the top-level comment id.
+         */
+        get: operations["CommentsController_listReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete my comment
+         * @description Only the author may delete. A top-level comment with replies becomes a placeholder (`deleted: true`, `body` and `author` null) so its thread stays readable; any other comment is removed. A placeholder disappears once its last reply is deleted. `:id` is the comment id.
+         */
+        delete: operations["CommentsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{id}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Like or dislike a comment
+         * @description Sets the caller's reaction on the comment. Idempotent: setting the current value again changes nothing. Returns the like count and the caller reaction — the dislike count is never exposed. `:id` is the comment id.
+         */
+        put: operations["CommentsController_setReaction"];
+        post?: never;
+        /**
+         * Remove my reaction from a comment
+         * @description Clears the caller's reaction. Idempotent: without a reaction the counts are unchanged. `:id` is the comment id.
+         */
+        delete: operations["CommentsController_clearReaction"];
         options?: never;
         head?: never;
         patch?: never;
@@ -593,6 +769,31 @@ export interface components {
             description: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @example 0 */
+            subscriber_count: number;
+            /** @description Whether the caller follows this channel; false when anonymous */
+            is_subscribed: boolean;
+        };
+        SubscriptionStateDto: {
+            /** @example 1 */
+            subscriber_count: number;
+            /** @example true */
+            is_subscribed: boolean;
+        };
+        SubscribedChannelDto: {
+            /** @example novo_canal */
+            nickname: string;
+            /** @example Meu Canal */
+            name: string;
+            /** @example 12 */
+            subscriber_count: number;
+            /** Format: date-time */
+            subscribed_at: string;
+        };
+        SubscribedChannelPageDto: {
+            items: components["schemas"]["SubscribedChannelDto"][];
+            /** @description Opaque cursor for the next page; null on the last page */
+            next_cursor: string | null;
         };
         CreateVideoUploadDto: {
             /** @description Original file name of the video being uploaded. */
@@ -665,6 +866,10 @@ export interface components {
             nickname: string;
             /** @example My Channel */
             name: string;
+            /** @example 0 */
+            subscriber_count: number;
+            /** @description Whether the caller follows the channel; false when anonymous */
+            is_subscribed: boolean;
         };
         VideoDetailDto: {
             /** @example dQw4w9WgXcQ */
@@ -695,6 +900,15 @@ export interface components {
             created_at: string;
             /** @example 0 */
             view_count: number;
+            /** @example 0 */
+            like_count: number;
+            /** @example 0 */
+            comment_count: number;
+            /**
+             * @description Caller's reaction; null when anonymous
+             * @enum {string|null}
+             */
+            my_reaction: "like" | "dislike" | null;
             channel: components["schemas"]["VideoChannelDto"];
         };
         UpdateVideoDto: {
@@ -795,6 +1009,22 @@ export interface components {
             /** @description Opaque cursor for the next page; null on the last page */
             next_cursor: string | null;
         };
+        SetReactionDto: {
+            /**
+             * @example like
+             * @enum {string}
+             */
+            value: "like" | "dislike";
+        };
+        ReactionStateDto: {
+            /** @example 1 */
+            like_count: number;
+            /**
+             * @example like
+             * @enum {string|null}
+             */
+            my_reaction: "like" | "dislike" | null;
+        };
         CategoryResponseDto: {
             /**
              * @description Stable category identifier sent when editing a video
@@ -806,6 +1036,51 @@ export interface components {
         };
         CategoryListResponseDto: {
             items: components["schemas"]["CategoryResponseDto"][];
+        };
+        CommentAuthorDto: {
+            /** @example jane_doe */
+            nickname: string;
+            /** @example Jane Doe */
+            name: string;
+        };
+        CommentDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Root comment of a reply; null on top-level comments
+             */
+            parent_id: string | null;
+            /** @description null on a deleted placeholder */
+            body: string | null;
+            /** @description true on a deleted top-level comment kept for its replies */
+            deleted: boolean;
+            author: components["schemas"]["CommentAuthorDto"] | null;
+            /** @example 0 */
+            like_count: number;
+            /** @example 0 */
+            reply_count: number;
+            /**
+             * @description Caller's reaction; null for anonymous callers
+             * @enum {string|null}
+             */
+            my_reaction: "like" | "dislike" | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CommentPageDto: {
+            items: components["schemas"]["CommentDto"][];
+            /** @description Opaque cursor for the next page; null on the last page */
+            next_cursor: string | null;
+        };
+        CreateCommentDto: {
+            /**
+             * Format: uuid
+             * @description Comment being answered; a reply to a reply is attached to its root.
+             */
+            parent_id?: string;
+            /** @description Comment text — trimmed before validation, 1–2000 characters. */
+            body: string;
         };
         ApiErrorEnvelope: {
             /** @example 401 */
@@ -1290,6 +1565,135 @@ export interface operations {
             };
             /** @description CHANNEL_NOT_FOUND — no channel with this nickname */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ChannelSubscriptionsController_subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nickname: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStateDto"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description CHANNEL_NOT_FOUND — no channel with this nickname */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description SELF_SUBSCRIPTION_NOT_ALLOWED — the channel is yours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ChannelSubscriptionsController_unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nickname: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStateDto"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description CHANNEL_NOT_FOUND — no channel with this nickname */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    MeSubscriptionsController_listMine: {
+        parameters: {
+            query?: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscribedChannelPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — malformed cursor or invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1982,6 +2386,157 @@ export interface operations {
             };
         };
     };
+    VideoReactionsController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionStateDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — value is not like / dislike */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_FOUND — unknown video, or a draft the caller does not own */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_READY — the video is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    VideoReactionsController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionStateDto"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_FOUND — unknown video, or a draft the caller does not own */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_READY — the video is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    SubscriptionFeedController_listFeed: {
+        parameters: {
+            query?: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicVideoPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — malformed cursor or invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
     CategoriesController_findAll: {
         parameters: {
             query?: never;
@@ -2030,6 +2585,318 @@ export interface operations {
                 };
             };
             /** @description The video is not ready for playback */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CommentsController_listRoots: {
+        parameters: {
+            query?: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — malformed cursor or invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_FOUND — unknown video, or a draft the caller does not own */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CommentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — body empty or too long, or parent_id not a uuid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_FOUND — unknown video or a draft the caller does not own; COMMENT_NOT_FOUND — parent_id unknown, deleted or from another video */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_READY — the video is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Too many comments by this user */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CommentsController_listReplies: {
+        parameters: {
+            query?: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — malformed cursor or invalid limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description COMMENT_NOT_FOUND — unknown comment, a reply, or its video is not readable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CommentsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description COMMENT_ACCESS_DENIED — the caller is not the author */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description COMMENT_NOT_FOUND — unknown comment, already deleted, or its video is not readable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CommentsController_setReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionStateDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — value is not like / dislike */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description COMMENT_NOT_FOUND — unknown comment, a deleted placeholder, or its video is not readable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_READY — the comment's video is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CommentsController_clearReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactionStateDto"];
+                };
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description COMMENT_NOT_FOUND — unknown comment, a deleted placeholder, or its video is not readable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description VIDEO_NOT_READY — the comment's video is not ready */
             409: {
                 headers: {
                     [name: string]: unknown;

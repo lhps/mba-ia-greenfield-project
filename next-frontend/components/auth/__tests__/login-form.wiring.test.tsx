@@ -7,14 +7,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { server } from "@/mocks/server"
 import { LoginForm } from "../login-form"
 
-const { refreshMock } = vi.hoisted(() => ({ refreshMock: vi.fn() }))
+const { refreshMock, replaceMock } = vi.hoisted(() => ({
+  refreshMock: vi.fn(),
+  replaceMock: vi.fn(),
+}))
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: refreshMock }),
+  useRouter: () => ({ refresh: refreshMock, replace: replaceMock }),
 }))
 
 beforeEach(() => {
   refreshMock.mockClear()
+  replaceMock.mockClear()
 })
 
 function envelope(statusCode: number, message: string) {
@@ -50,6 +54,47 @@ describe("<LoginForm /> wiring", () => {
     })
     expect(JSON.stringify(received[0])).not.toMatch(/access_token|refresh_token/)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(replaceMock).not.toHaveBeenCalled()
+  })
+
+  it("returns to the validated next path after a 200", async () => {
+    const user = userEvent.setup()
+    server.use(http.post("/api/auth/login", () => HttpResponse.json({}, { status: 200 })))
+
+    render(<LoginForm next="/watch/abc" />)
+    await fillValid(user)
+    await user.click(screen.getByRole("button", { name: "Sign in" }))
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/watch/abc"))
+    expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the default flow when next is null (rejected by safeNext)", async () => {
+    const user = userEvent.setup()
+    server.use(http.post("/api/auth/login", () => HttpResponse.json({}, { status: 200 })))
+
+    render(<LoginForm next={null} />)
+    await fillValid(user)
+    await user.click(screen.getByRole("button", { name: "Sign in" }))
+
+    await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1))
+    expect(replaceMock).not.toHaveBeenCalled()
+  })
+
+  it("does not navigate to next when login fails", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("/api/auth/login", () =>
+        HttpResponse.json(envelope(401, "Credenciais inválidas"), { status: 401 })
+      )
+    )
+
+    render(<LoginForm next="/watch/abc" />)
+    await fillValid(user)
+    await user.click(screen.getByRole("button", { name: "Sign in" }))
+
+    await screen.findByRole("alert")
+    expect(replaceMock).not.toHaveBeenCalled()
   })
 
   it("maps a 401 to a form-level invalid-credentials alert", async () => {
