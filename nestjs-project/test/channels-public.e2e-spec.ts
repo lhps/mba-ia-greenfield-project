@@ -22,6 +22,7 @@ type PublicVideoBody = {
   duration_seconds: number | null;
   published_at: string;
   view_count: number;
+  channel: { nickname: string; name: string };
 };
 type PublicPageBody = {
   items: PublicVideoBody[];
@@ -37,6 +38,7 @@ const PUBLIC_VIDEO_FIELDS = [
   'duration_seconds',
   'published_at',
   'view_count',
+  'channel',
 ];
 
 describe('channels-public', () => {
@@ -161,6 +163,10 @@ describe('channels-public', () => {
     for (const item of body.items) {
       expect(Object.keys(item).sort()).toEqual([...PUBLIC_VIDEO_FIELDS].sort());
       expect(item.view_count).toBe(0);
+      expect(item.channel).toEqual({
+        nickname: ownerNickname,
+        name: expect.any(String) as string,
+      });
     }
 
     const asOwner = await http()

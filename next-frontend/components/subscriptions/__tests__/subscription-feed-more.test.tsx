@@ -29,6 +29,8 @@ describe("<SubscriptionFeedMore />", () => {
     expect(first).toHaveAttribute("data-variant", "grid")
     expect(within(first).getByText(/^500 views • /)).toBeInTheDocument()
     expect(within(first).getByText("1:45")).toBeInTheDocument()
+    expect(within(first).getByText(PAGE_1.items[0].channel.name)).toBeInTheDocument()
+    expect(within(cards()[1]).getByText(PAGE_1.items[1].channel.name)).toBeInTheDocument()
   })
 
   it("appends the next page with the cursor on Show more and then hides the button", async () => {

@@ -1,5 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+/** Channel a listing card links to — no internal ids, no viewer state. */
+export class PublicVideoChannelDto {
+  @ApiProperty({ example: 'my-channel' })
+  nickname: string;
+
+  @ApiProperty({ example: 'My Channel' })
+  name: string;
+}
+
 /** One card of a public listing — published, public and ready videos only. */
 export class PublicVideoDto {
   @ApiProperty({ example: 'dQw4w9WgXcQ' })
@@ -28,6 +37,9 @@ export class PublicVideoDto {
     description: 'Views counted by POST /videos/:id/views',
   })
   view_count: number;
+
+  @ApiProperty({ type: PublicVideoChannelDto })
+  channel: PublicVideoChannelDto;
 }
 
 /** Keyset-paginated page of a public listing (TD-09). */

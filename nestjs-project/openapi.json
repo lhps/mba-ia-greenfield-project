@@ -3157,6 +3157,23 @@
           "thumbnail_url"
         ]
       },
+      "PublicVideoChannelDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "example": "my-channel"
+          },
+          "name": {
+            "type": "string",
+            "example": "My Channel"
+          }
+        },
+        "required": [
+          "nickname",
+          "name"
+        ]
+      },
       "PublicVideoDto": {
         "type": "object",
         "properties": {
@@ -3186,6 +3203,9 @@
             "type": "integer",
             "example": 0,
             "description": "Views counted by POST /videos/:id/views"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/PublicVideoChannelDto"
           }
         },
         "required": [
@@ -3194,7 +3214,8 @@
           "thumbnail_url",
           "duration_seconds",
           "published_at",
-          "view_count"
+          "view_count",
+          "channel"
         ]
       },
       "VideoSuggestionsDto": {

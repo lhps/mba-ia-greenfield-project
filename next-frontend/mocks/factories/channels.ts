@@ -50,11 +50,14 @@ export const buildSubscribedChannelPage = (cursor: string | null): SubscribedCha
         next_cursor: CHANNELS_PAGE_2_CURSOR,
       };
 
-// Newest first; page 1 = 8 videos, page 2 = 4 videos.
+// Newest first; page 1 = 8 videos, page 2 = 4 videos. The feed mixes channels: video n comes
+// from the ((n − 1) mod 3)-th followed channel (feedvid0001 → other_channel).
 const feedVideos = Array.from({ length: 12 }, (_, i) => {
   const n = i + 1;
   const id = `feedvid${n.toString().padStart(4, "0")}`;
+  const { nickname, name } = subscribedChannels[i % 3];
   return buildPublicVideo({
+    channel: { nickname, name },
     public_id: id,
     title: `Feed video ${n}`,
     thumbnail_url: `${FIXTURE_STORAGE_URL}/thumbnails/${id}.jpg`,

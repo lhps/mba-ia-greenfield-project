@@ -71,6 +71,7 @@ const basePublicVideo: PublicVideo = {
   duration_seconds: 157,
   published_at: "2026-10-01T12:00:00.000Z",
   view_count: 1_200,
+  channel: { nickname: FIXTURE_CHANNEL.nickname, name: FIXTURE_CHANNEL.name },
 };
 
 export const buildPublicVideo = (overrides: Partial<PublicVideo> = {}): PublicVideo => ({
