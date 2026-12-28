@@ -34,3 +34,15 @@ export function clientForwardingHeaders(request: Request): Record<string, string
   if (address) headers["X-Forwarded-For"] = address;
   return headers;
 }
+
+// Keyset pagination params of a BFF list route, forwarded upstream as received: `cursor`
+// verbatim, `limit` as a number (a non-numeric value still reaches the API, which answers 400).
+export function paginationQuery(request: Request): { cursor?: string; limit?: number } {
+  const params = new URL(request.url).searchParams;
+  const query: { cursor?: string; limit?: number } = {};
+  const cursor = params.get("cursor");
+  if (cursor) query.cursor = cursor;
+  const limit = params.get("limit");
+  if (limit) query.limit = Number(limit);
+  return query;
+}

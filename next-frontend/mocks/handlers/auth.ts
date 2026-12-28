@@ -13,6 +13,11 @@ const CONFLICT_EMAIL = "conflict@example.com";
 const BAD_REQUEST_EMAIL = "badrequest@example.com";
 const INVALID_CREDENTIALS_EMAIL = "invalid@example.com";
 const UNCONFIRMED_EMAIL = "unconfirmed@example.com";
+const NO_SUBS_EMAIL = "no-subs@example.com"; // logs in with NO_SUBS_ACCESS_TOKEN → empty subscription lists
+
+// Bearer values the other domain handlers recognise.
+export const FIXTURE_ACCESS_TOKEN = "fixture-access-token";
+export const NO_SUBS_ACCESS_TOKEN = "no-subs-access-token";
 
 function errorEnvelope(
   statusCode: number,
@@ -69,8 +74,9 @@ export const handlers = [
         { status: 403 }
       );
     }
+    const accessToken = email === NO_SUBS_EMAIL ? NO_SUBS_ACCESS_TOKEN : FIXTURE_ACCESS_TOKEN;
     return HttpResponse.json<LoginTokenPair>(
-      { access_token: "fixture-access-token", refresh_token: "fixture-refresh-token" },
+      { access_token: accessToken, refresh_token: "fixture-refresh-token" },
       { status: 200 }
     );
   }),

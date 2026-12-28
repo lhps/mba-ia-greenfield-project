@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatCommentCount,
   formatCompactCount,
   formatDuration,
   formatRelativeDate,
+  formatSubscribers,
   formatViews,
 } from "../format";
 
@@ -70,5 +72,30 @@ describe("formatDuration", () => {
   it("returns an empty string when the duration is unknown", () => {
     expect(formatDuration(null)).toBe("");
     expect(formatDuration(undefined)).toBe("");
+  });
+});
+
+describe("formatCommentCount", () => {
+  it.each([
+    [0, "0 Comments"],
+    [1, "1 Comment"],
+    [2, "2 Comments"],
+    [4256, "4,256 Comments"],
+    [1234567, "1,234,567 Comments"],
+  ])("formats %i as %s", (count, expected) => {
+    expect(formatCommentCount(count)).toBe(expected);
+  });
+});
+
+describe("formatSubscribers", () => {
+  it.each([
+    [0, "0 subscribers"],
+    [1, "1 subscriber"],
+    [999, "999 subscribers"],
+    [9880, "9.88K subscribers"],
+    [12345, "12.3K subscribers"],
+    [1_234_567, "1.23M subscribers"],
+  ])("formats %i as %s", (count, expected) => {
+    expect(formatSubscribers(count)).toBe(expected);
   });
 });

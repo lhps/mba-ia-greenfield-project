@@ -1,6 +1,11 @@
 import type { PresignedUrl, PublicVideo, VideoDetail } from "@/lib/api/contracts";
 
-export const FIXTURE_CHANNEL = { nickname: "pixel_point", name: "Pixel Point" };
+export const FIXTURE_CHANNEL: VideoDetail["channel"] = {
+  nickname: "pixel_point",
+  name: "Pixel Point",
+  subscriber_count: 1_250,
+  is_subscribed: false,
+};
 export const FIXTURE_STORAGE_URL = "https://storage.test";
 
 const FIXTURE_DESCRIPTION = [
@@ -28,6 +33,9 @@ const baseVideoDetail: VideoDetail = {
   thumbnail_url: `${FIXTURE_STORAGE_URL}/thumbnails/abcDEF12345.jpg`,
   created_at: "2026-10-19T09:00:00.000Z",
   view_count: 10_000,
+  like_count: 320,
+  comment_count: 12,
+  my_reaction: null,
   channel: FIXTURE_CHANNEL,
 };
 
@@ -52,6 +60,8 @@ export const buildDraftVideoDetail = (
     height: null,
     thumbnail_url: null,
     view_count: 0,
+    like_count: 0,
+    comment_count: 0,
   });
 
 const basePublicVideo: PublicVideo = {

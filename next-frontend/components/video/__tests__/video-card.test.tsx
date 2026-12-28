@@ -29,4 +29,23 @@ describe("VideoCard", () => {
     const { container } = render(<VideoCard {...props} thumbnailUrl={null} />);
     expect(container.querySelector("img")).toBeNull();
   });
+
+  it("defaults to the list variant", () => {
+    render(<VideoCard {...props} />);
+    expect(screen.getByRole("link")).toHaveAttribute("data-variant", "list");
+  });
+
+  it("grid variant shows the channel name with an initials avatar", () => {
+    render(<VideoCard {...props} variant="grid" channelName="Code Master" />);
+    expect(screen.getByRole("link")).toHaveAttribute("data-variant", "grid");
+    expect(screen.getByText("Code Master")).toBeInTheDocument();
+    expect(screen.getByText("CM")).toBeInTheDocument();
+    expect(screen.getByText("12:31")).toBeInTheDocument();
+  });
+
+  it("grid variant without channelName omits the channel row", () => {
+    render(<VideoCard {...props} variant="grid" />);
+    expect(screen.queryByText("CM")).toBeNull();
+    expect(screen.getByText("10K views • 3 weeks ago")).toBeInTheDocument();
+  });
 });
