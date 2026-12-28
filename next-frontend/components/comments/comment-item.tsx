@@ -53,11 +53,18 @@ function CommentItem({
   const [replies, setReplies] = React.useState<Comment[] | null>(null)
   const [repliesCursor, setRepliesCursor] = React.useState<string | null>(null)
   const [repliesError, setRepliesError] = React.useState<string | null>(null)
+  const [loadingReplies, setLoadingReplies] = React.useState(false)
+  const loadingRepliesRef = React.useRef(false)
+  // Replies the viewer posted here. Kept apart from the fetched pages (oldest first) and shown
+  // after them until a fetched page returns the same id, so nothing is lost or listed twice.
+  const [localReplies, setLocalReplies] = React.useState<Comment[]>([])
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
   const [deleting, setDeleting] = React.useState(false)
 
   const isRoot = comment.parent_id === null
+  const fetchedIds = new Set((replies ?? []).map((r) => r.id))
+  const shownReplies = [...(replies ?? []), ...localReplies.filter((r) => !fetchedIds.has(r.id))]
   const isAuthor = Boolean(viewerNickname && comment.author?.nickname === viewerNickname)
 
   const reaction = useReaction({
@@ -74,16 +81,26 @@ function CommentItem({
   })
 
   async function loadReplies(cursor: string | null) {
+    if (loadingRepliesRef.current) return
+    loadingRepliesRef.current = true
+    setLoadingReplies(true)
     setRepliesError(null)
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
     try {
       const res = await fetch(`/api/comments/${comment.id}/replies${query}`)
       if (!res.ok) throw new Error(String(res.status))
       const page = (await res.json()) as CommentPage
-      setReplies((current) => [...(cursor ? (current ?? []) : []), ...page.items])
+      setReplies((current) => {
+        const base = cursor ? (current ?? []) : []
+        const seen = new Set(base.map((r) => r.id))
+        return [...base, ...page.items.filter((r) => !seen.has(r.id))]
+      })
       setRepliesCursor(page.next_cursor)
     } catch {
       setRepliesError("Couldn't load replies — try again.")
+    } finally {
+      loadingRepliesRef.current = false
+      setLoadingReplies(false)
     }
   }
 
@@ -96,14 +113,16 @@ function CommentItem({
   function replyCreated(reply: Comment) {
     setReplying(false)
     setComment((current) => ({ ...current, reply_count: current.reply_count + 1 }))
-    if (replies !== null) setReplies((current) => [...(current ?? []), reply])
-    else setReplies([reply])
+    setLocalReplies((current) => [...current, reply])
     setExpanded(true)
+    // Never-opened thread: fetch its first page too, so the existing replies show up.
+    if (replies === null) void loadReplies(null)
     onCountChange(1)
   }
 
   function removeReply(id: string) {
-    setReplies((current) => (current ?? []).filter((r) => r.id !== id))
+    setReplies((current) => current && current.filter((r) => r.id !== id))
+    setLocalReplies((current) => current.filter((r) => r.id !== id))
     setComment((current) => ({ ...current, reply_count: Math.max(0, current.reply_count - 1) }))
   }
 
@@ -252,9 +271,9 @@ function CommentItem({
                 {repliesError}
               </p>
             ) : null}
-            {expanded && replies ? (
+            {expanded && shownReplies.length > 0 ? (
               <ul className="flex flex-col gap-4" aria-label="Replies">
-                {replies.map((reply) => (
+                {shownReplies.map((reply) => (
                   <CommentItem
                     key={reply.id}
                     comment={reply}
@@ -271,6 +290,8 @@ function CommentItem({
               <Button
                 variant="link"
                 className="self-start px-0"
+                disabled={loadingReplies}
+                aria-busy={loadingReplies}
                 onClick={() => void loadReplies(repliesCursor)}
               >
                 Show more replies

@@ -1,5 +1,6 @@
 import { getFirstCommentsPage } from "@/app/watch/[publicId]/data"
 import { CommentList } from "@/components/comments/comment-list"
+import { formatCommentCount } from "@/lib/format"
 
 type CommentsSectionProps = {
   publicId: string
@@ -12,6 +13,16 @@ type CommentsSectionProps = {
 // (per phase-06-social-interactions-frontend/TD-02).
 async function CommentsSection({ publicId, ...props }: CommentsSectionProps) {
   const initialPage = await getFirstCommentsPage(publicId)
+  if (!initialPage) {
+    return (
+      <section data-slot="comment-list" aria-label="Comments" className="flex flex-col gap-6">
+        <h2 className="text-h2 text-foreground">{formatCommentCount(props.commentCount)}</h2>
+        <p role="alert" className="text-body-md text-muted-foreground">
+          Couldn&apos;t load comments — refresh the page to try again.
+        </p>
+      </section>
+    )
+  }
   return <CommentList publicId={publicId} initialPage={initialPage} {...props} />
 }
 

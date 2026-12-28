@@ -49,13 +49,17 @@ export async function getStreamUrl(publicId: string): Promise<PresignedUrl | nul
 }
 
 // First page of root comments, newest first; bearer when logged in so `my_reaction` is filled
-// (per phase-06-social-interactions-frontend/TD-02).
-export async function getFirstCommentsPage(publicId: string): Promise<CommentPage> {
-  const { data, error, response } = await upstream.GET("/videos/{id}/comments", {
-    params: { path: { id: publicId } },
-    headers: await authHeaders(),
-    cache: "no-store",
-  })
-  if (error) throw new Error(`GET /videos/${publicId}/comments failed with ${response.status}`)
-  return data
+// (per phase-06-social-interactions-frontend/TD-02). null on any upstream failure, so the
+// comments block shows an inline error instead of taking the whole watch page down.
+export async function getFirstCommentsPage(publicId: string): Promise<CommentPage | null> {
+  try {
+    const { data, error } = await upstream.GET("/videos/{id}/comments", {
+      params: { path: { id: publicId } },
+      headers: await authHeaders(),
+      cache: "no-store",
+    })
+    return error ? null : data
+  } catch {
+    return null
+  }
 }

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CommentItem } from "@/components/comments/comment-item"
-import type { Comment, ReactionState } from "@/lib/api/contracts"
+import type { Comment, CommentPage, ReactionState } from "@/lib/api/contracts"
 import { buildComment, FIXTURE_COMMENT_AUTHOR } from "@/mocks/factories/comments"
 import { server } from "@/mocks/server"
 
@@ -97,5 +97,90 @@ describe("<CommentItem />", () => {
     await user.click(screen.getByRole("button", { name: "Reply" }))
 
     expect(pushMock).toHaveBeenCalledWith("/login?next=%2Fwatch%2FabcDEF12345")
+  })
+  describe("replies", () => {
+    const reply = (id: string, body: string) =>
+      buildComment({ id, parent_id: "root", author: OTHER, body })
+    const page = (items: Comment[], next_cursor: string | null = null) =>
+      HttpResponse.json<CommentPage>({ items, next_cursor })
+    const POSTED = buildComment({
+      id: "r-new",
+      parent_id: "root",
+      author: FIXTURE_COMMENT_AUTHOR,
+      body: "My new reply",
+    })
+
+    async function postReply(user: ReturnType<typeof userEvent.setup>) {
+      server.use(http.post("/api/videos/abcDEF12345/comments", () => HttpResponse.json(POSTED)))
+      await user.click(screen.getByRole("button", { name: "Reply" }))
+      const form = screen.getByRole("textbox", { name: "Add a reply" }).closest("form")!
+      await user.type(within(form).getByRole("textbox"), "My new reply")
+      await user.click(within(form).getByRole("button", { name: "Reply" }))
+    }
+
+    it("loads the existing replies when the viewer replies to a never-opened thread", async () => {
+      const user = userEvent.setup()
+      server.use(
+        http.get("/api/comments/root/replies", () =>
+          page([reply("r1", "First reply"), reply("r2", "Second reply"), POSTED])
+        )
+      )
+      renderItem(buildComment({ id: "root", author: OTHER, reply_count: 2 }))
+
+      await postReply(user)
+
+      expect(await screen.findByText("First reply")).toBeInTheDocument()
+      expect(screen.getByText("Second reply")).toBeInTheDocument()
+      expect(screen.getAllByText("My new reply")).toHaveLength(1)
+      expect(screen.getByRole("button", { name: "3 replies" })).toBeInTheDocument()
+    })
+
+    it("lists a reply posted mid-pagination once after the last page loads", async () => {
+      const user = userEvent.setup()
+      server.use(
+        http.get("/api/comments/root/replies", ({ request }) =>
+          new URL(request.url).searchParams.get("cursor")
+            ? page([reply("r2", "Second reply"), POSTED])
+            : page([reply("r1", "First reply")], "cursor-1")
+        )
+      )
+      renderItem(buildComment({ id: "root", author: OTHER, reply_count: 2 }))
+
+      await user.click(screen.getByRole("button", { name: "2 replies" }))
+      expect(await screen.findByText("First reply")).toBeInTheDocument()
+      await postReply(user)
+      expect(await screen.findByText("My new reply")).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Show more replies" }))
+
+      expect(await screen.findByText("Second reply")).toBeInTheDocument()
+      expect(screen.getAllByText("My new reply")).toHaveLength(1)
+      const items = within(screen.getByRole("list", { name: "Replies" })).getAllByRole("listitem")
+      expect(items.map((li) => li.getAttribute("data-comment-id"))).toEqual(["r1", "r2", "r-new"])
+    })
+
+    it("fetches a replies page once on a double click of Show more replies", async () => {
+      const user = userEvent.setup()
+      let pageTwoCalls = 0
+      server.use(
+        http.get("/api/comments/root/replies", async ({ request }) => {
+          if (!new URL(request.url).searchParams.get("cursor")) {
+            return page([reply("r1", "First reply")], "cursor-1")
+          }
+          pageTwoCalls += 1
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          return page([reply("r2", "Second reply")])
+        })
+      )
+      renderItem(buildComment({ id: "root", author: OTHER, reply_count: 2 }))
+
+      await user.click(screen.getByRole("button", { name: "2 replies" }))
+      await screen.findByText("First reply")
+      await user.dblClick(screen.getByRole("button", { name: "Show more replies" }))
+
+      expect(await screen.findByText("Second reply")).toBeInTheDocument()
+      expect(screen.getAllByText("Second reply")).toHaveLength(1)
+      expect(pageTwoCalls).toBe(1)
+    })
   })
 })

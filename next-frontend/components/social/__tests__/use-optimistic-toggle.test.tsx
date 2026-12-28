@@ -71,21 +71,35 @@ describe("useOptimisticToggle", () => {
     expect(onError).toHaveBeenCalledWith(null)
   })
 
-  it("ends in the server's final state after rapid clicks", async () => {
+  it("ignores a second click while the first request is in flight", async () => {
     const { result, onError } = setup()
+    const first = deferredResponse()
+    const second = vi.fn(() => Promise.resolve(jsonResponse({ like_count: 10, my_reaction: null })))
+
+    act(() => result.current.toggle({ like_count: 11, my_reaction: "like" }, first.send))
+    act(() => result.current.toggle({ like_count: 10, my_reaction: null }, second))
+    expect(second).not.toHaveBeenCalled()
+    expect(result.current.shown).toEqual({ like_count: 11, my_reaction: "like" })
+
+    await act(async () => first.resolve(jsonResponse({ like_count: 11, my_reaction: "like" })))
+    await waitFor(() =>
+      expect(result.current.shown).toEqual({ like_count: 11, my_reaction: "like" })
+    )
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it("accepts a new click once the previous request has settled", async () => {
+    const { result } = setup()
     const first = deferredResponse()
     const second = deferredResponse()
 
     act(() => result.current.toggle({ like_count: 11, my_reaction: "like" }, first.send))
+    await act(async () => first.resolve(jsonResponse({ like_count: 11, my_reaction: "like" })))
+    await waitFor(() => expect(result.current.shown.my_reaction).toBe("like"))
+
     act(() => result.current.toggle({ like_count: 10, my_reaction: null }, second.send))
     expect(result.current.shown).toEqual({ like_count: 10, my_reaction: null })
-
-    await act(async () => first.resolve(jsonResponse({ like_count: 11, my_reaction: "like" })))
     await act(async () => second.resolve(jsonResponse({ like_count: 10, my_reaction: null })))
-
-    await waitFor(() =>
-      expect(result.current.shown).toEqual({ like_count: 10, my_reaction: null })
-    )
-    expect(onError).not.toHaveBeenCalled()
+    await waitFor(() => expect(result.current.shown).toEqual({ like_count: 10, my_reaction: null }))
   })
 })
