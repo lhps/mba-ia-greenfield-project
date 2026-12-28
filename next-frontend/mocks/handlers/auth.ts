@@ -7,6 +7,7 @@ import type {
   ApiErrorEnvelope,
 } from "@/lib/api/contracts";
 import { env } from "@/lib/env";
+import { resetCommentFixtures } from "@/mocks/handlers/comments";
 
 // Reserved trigger table (shared with E2E — trigger values must not collide across test suites).
 const CONFLICT_EMAIL = "conflict@example.com";
@@ -74,6 +75,9 @@ export const handlers = [
         { status: 403 }
       );
     }
+    // Each login starts from pristine comment fixtures: the dev server used by E2E outlives a run,
+    // so remembered deletes would otherwise make the delete scenarios pass only once per server.
+    resetCommentFixtures();
     const accessToken = email === NO_SUBS_EMAIL ? NO_SUBS_ACCESS_TOKEN : FIXTURE_ACCESS_TOKEN;
     return HttpResponse.json<LoginTokenPair>(
       { access_token: accessToken, refresh_token: "fixture-refresh-token" },
