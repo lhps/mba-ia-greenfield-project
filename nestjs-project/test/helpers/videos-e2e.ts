@@ -8,6 +8,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
+import { CommentRateLimiter } from '../../src/comments/comment-rate-limiter';
 import { MailService } from '../../src/mail/mail.service';
 import { DomainExceptionFilter } from '../../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../../src/common/filters/validation-exception.filter';
@@ -63,6 +64,7 @@ export async function createVideosApp(
 export async function resetVideosState(ctx: VideosE2eContext): Promise<void> {
   await cleanAllTables(ctx.dataSource);
   ctx.app.get<ThrottlerStorageService>(ThrottlerStorage).storage.clear();
+  ctx.app.get(CommentRateLimiter).reset();
   await ctx.processingQueue.obliterate({ force: true });
 }
 

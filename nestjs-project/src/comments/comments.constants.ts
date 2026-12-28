@@ -5,6 +5,3 @@ export const COMMENT_PAGINATION = {
 } as const;
 
 export const COMMENT_BODY_MAX_LENGTH = 2000;
-
-/** Name of the per-user comment throttler — keeps its counters apart from the global per-IP one. */
-export const COMMENT_THROTTLER_NAME = 'comments';

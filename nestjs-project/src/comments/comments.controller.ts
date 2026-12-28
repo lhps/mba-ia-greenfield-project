@@ -10,6 +10,7 @@ import {
   Put,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -27,7 +28,7 @@ import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { ReactionStateDto } from '../reactions/dto/reaction-state.dto';
 import { SetReactionDto } from '../reactions/dto/set-reaction.dto';
 import { CommentReactionsService } from './comment-reactions.service';
-import { CommentThrottlerGuard } from './comment-throttler.guard';
+import { CommentRateLimitInterceptor } from './comment-rate-limit.interceptor';
 import { CommentsService } from './comments.service';
 import { CommentDto, CommentPageDto } from './dto/comment.dto';
 import { CommentsQueryDto } from './dto/comments-query.dto';
@@ -77,7 +78,7 @@ export class CommentsController {
   }
 
   @Post('videos/:id/comments')
-  @UseGuards(CommentThrottlerGuard)
+  @UseInterceptors(CommentRateLimitInterceptor)
   @ApiBearerAuth('access-token')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({

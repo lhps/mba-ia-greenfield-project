@@ -17,7 +17,7 @@ import { createTestDataSource } from '../test/create-test-data-source';
 import { User } from '../users/entities/user.entity';
 import { VideoReaction } from '../videos/entities/video-reaction.entity';
 import { Video } from '../videos/entities/video.entity';
-import { CommentThrottlerGuard } from './comment-throttler.guard';
+import { CommentRateLimitInterceptor } from './comment-rate-limit.interceptor';
 import { CommentsController } from './comments.controller';
 import { CommentsModule } from './comments.module';
 import { CommentsService } from './comments.service';
@@ -60,8 +60,8 @@ describe('CommentsModule', () => {
 
     expect(module.get(CommentsService)).toBeInstanceOf(CommentsService);
     expect(module.get(CommentsController)).toBeInstanceOf(CommentsController);
-    expect(module.get(CommentThrottlerGuard)).toBeInstanceOf(
-      CommentThrottlerGuard,
+    expect(module.get(CommentRateLimitInterceptor)).toBeInstanceOf(
+      CommentRateLimitInterceptor,
     );
     await module.close();
   }, 30000);
