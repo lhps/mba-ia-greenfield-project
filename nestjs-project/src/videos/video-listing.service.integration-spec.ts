@@ -264,6 +264,7 @@ describe('VideoListingService (integration)', () => {
           duration_seconds: null,
           published_at: '2026-11-03T12:00:00.000Z',
           view_count: 0,
+          channel: { nickname: OWNER_NICKNAME, name: OWNER_NICKNAME },
         },
         {
           public_id: older.public_id,
@@ -272,6 +273,7 @@ describe('VideoListingService (integration)', () => {
           duration_seconds: 12.5,
           published_at: '2026-11-01T12:00:00.000Z',
           view_count: 0,
+          channel: { nickname: OWNER_NICKNAME, name: OWNER_NICKNAME },
         },
       ]);
     });
@@ -437,6 +439,7 @@ describe('VideoListingService (integration)', () => {
         duration_seconds: null,
         published_at: '2026-11-01T10:00:00.000Z',
         view_count: 9,
+        channel: { nickname: 'panel_other', name: 'panel_other' },
       });
     });
 

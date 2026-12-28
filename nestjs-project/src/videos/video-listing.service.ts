@@ -111,6 +111,7 @@ export class VideoListingService {
     const query = scope(
       this.videos
         .createQueryBuilder('video')
+        .innerJoinAndSelect('video.channel', 'channel')
         .addSelect(
           `to_char(video.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
           CURSOR_PUBLISHED_AT,
@@ -150,7 +151,7 @@ export class VideoListingService {
     );
     return {
       items,
-      // No joins, so `raw[i]` is the row of `entities[i]`.
+      // Only a many-to-one join, so `raw[i]` is still the row of `entities[i]`.
       next_cursor: hasMore
         ? encodeCursor({
             published_at: raw[limit - 1][CURSOR_PUBLISHED_AT],
@@ -205,6 +206,7 @@ export class VideoListingService {
   private suggestionCandidates(current: Video): SelectQueryBuilder<Video> {
     return this.videos
       .createQueryBuilder('video')
+      .innerJoinAndSelect('video.channel', 'channel')
       .where('video.publication_status = :published', {
         published: PUBLICATION_STATUS.PUBLISHED,
       })
@@ -225,6 +227,8 @@ export class VideoListingService {
       // Non-null: the listing query filters `published_at IS NOT NULL`.
       published_at: (video.published_at as Date).toISOString(),
       view_count: video.view_count,
+      // Loaded by the listing queries' inner join on `video.channel`.
+      channel: { nickname: video.channel.nickname, name: video.channel.name },
     };
   }
 

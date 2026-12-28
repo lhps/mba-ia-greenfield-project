@@ -931,6 +931,12 @@ export interface components {
              */
             thumbnail_url: string;
         };
+        PublicVideoChannelDto: {
+            /** @example my-channel */
+            nickname: string;
+            /** @example My Channel */
+            name: string;
+        };
         PublicVideoDto: {
             /** @example dQw4w9WgXcQ */
             public_id: string;
@@ -947,6 +953,7 @@ export interface components {
              * @example 0
              */
             view_count: number;
+            channel: components["schemas"]["PublicVideoChannelDto"];
         };
         VideoSuggestionsDto: {
             items: components["schemas"]["PublicVideoDto"][];

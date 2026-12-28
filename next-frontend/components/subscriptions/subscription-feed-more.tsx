@@ -13,7 +13,6 @@ function metaLabel(viewCount: number, publishedAt: string) {
 }
 
 // Feed grid with "Show more" → GET /api/me/subscriptions/videos?cursor=.
-// PublicVideoDto carries no channel, so cards render without the channel row (known gap).
 function SubscriptionFeedMore({
   initial,
   className,
@@ -34,6 +33,7 @@ function SubscriptionFeedMore({
         thumbnailUrl: video.thumbnail_url,
         durationLabel: formatDuration(video.duration_seconds),
         metaLabel: metaLabel(video.view_count, video.published_at),
+        channelName: video.channel.name,
       }))}
       footer={
         <LoadMoreButton

@@ -15,6 +15,7 @@ type SuggestionsBody = { items: Record<string, unknown>[] };
 const OWNER = 'suggestions_owner@example.com';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CARD_KEYS = [
+  'channel',
   'duration_seconds',
   'public_id',
   'published_at',
@@ -91,6 +92,10 @@ describe('videos-suggestions', () => {
     ]);
     for (const item of body.items) {
       expect(Object.keys(item).sort()).toEqual(CARD_KEYS);
+      expect(Object.keys(item.channel as object).sort()).toEqual([
+        'name',
+        'nickname',
+      ]);
     }
   });
 

@@ -23,6 +23,7 @@ type PublicVideoBody = {
   duration_seconds: number | null;
   published_at: string;
   view_count: number;
+  channel: { nickname: string; name: string };
 };
 
 const VIEWER = 'me_subs_viewer@example.com';
@@ -146,6 +147,7 @@ describe('me-subscriptions', () => {
     excluded.forEach((video) => expect(listed).not.toContain(video.public_id));
     for (const item of items) {
       expect(Object.keys(item).sort()).toEqual([
+        'channel',
         'duration_seconds',
         'public_id',
         'published_at',
@@ -154,6 +156,11 @@ describe('me-subscriptions', () => {
         'view_count',
       ]);
     }
+    // Each card names the channel it came from (the feed mixes channels).
+    expect(items.map((item) => item.channel.nickname)).toEqual([
+      nicknameB,
+      nicknameA,
+    ]);
   });
 
   test('sem-inscricoes-listas-vazias', async () => {

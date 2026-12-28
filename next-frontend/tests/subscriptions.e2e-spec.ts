@@ -45,8 +45,7 @@ test.describe("subscriptions", () => {
       await expect(link).not.toHaveText("")
     }
 
-    // Newest first, in fixture order. PublicVideoDto has no channel yet, so cards carry no
-    // channel name (known gap, tracked as a backend follow-up).
+    // Newest first, in fixture order; the feed mixes channels (feedvid0001 → other_channel).
     await expect(feedCards(page)).toHaveCount(8)
     const hrefs = await feedCards(page).evaluateAll((links) =>
       links.map((a) => a.getAttribute("href"))
@@ -57,6 +56,7 @@ test.describe("subscriptions", () => {
     await expect(firstCard.locator("img")).toBeVisible() // decorative thumbnail (alt="")
     await expect(firstCard.getByText(/^\d+:\d{2}$/)).toBeVisible()
     await expect(firstCard).toContainText("Feed video 1")
+    await expect(firstCard).toContainText("Other Channel")
     await expect(firstCard.getByText(/ views • .+ ago$/)).toBeVisible()
 
     await firstCard.click()
