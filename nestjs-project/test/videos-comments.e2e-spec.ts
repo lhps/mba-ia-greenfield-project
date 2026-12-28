@@ -224,6 +224,32 @@ describe('videos-comments', () => {
     expect(owner.status).toBe(201);
   });
 
+  test('throttle-ignora-tentativas-falhas', async () => {
+    // Rejected attempts (400 invalid body, 404 missing video) never use up the quota.
+    for (let index = 0; index < 10; index++) {
+      const invalid = await postComment(video.public_id, viewerToken, {
+        body: '   ',
+      });
+      expect(invalid.status).toBe(400);
+      const missing = await postComment('missingvid0', viewerToken, {
+        body: 'lost',
+      });
+      expect(missing.status).toBe(404);
+    }
+
+    for (let index = 0; index < 10; index++) {
+      const created = await postComment(video.public_id, viewerToken, {
+        body: `comment ${index}`,
+      });
+      expect(created.status).toBe(201);
+    }
+
+    const eleventh = await postComment(video.public_id, viewerToken, {
+      body: 'one too many',
+    });
+    expect(eleventh.status).toBe(429);
+  });
+
   const seedListing = async () => {
     const a = await createComment(viewerToken, { body: 'A' });
     const b = await createComment(viewerToken, { body: 'B' });
