@@ -17,6 +17,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { generatePublicId } from '../videos/public-id.util';
 import { VideoAccessService } from '../videos/video-access.service';
+import { VideoCountersService } from '../videos/video-counters.service';
 import { REDIS_CLIENT, redisClientProvider } from './redis-client.provider';
 import { ViewCountingService } from './view-counting.service';
 import { ViewDedupStore } from './view-dedup.store';
@@ -47,6 +48,7 @@ describe('ViewCountingService (integration)', () => {
         redisClientProvider,
         ViewDedupStore,
         VideoAccessService,
+        VideoCountersService,
         ViewCountingService,
       ],
     }).compile();

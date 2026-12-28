@@ -57,7 +57,7 @@ import { VideosService } from './videos.service';
     VideoCountersService,
   ],
   // VideoAccessService: read rule reused by view counting and comments.
-  // VideoCountersService: comment_count deltas written by CommentsModule.
+  // VideoCountersService: comment_count deltas (CommentsModule) and view_count (ViewsModule).
   exports: [VideoProcessingQueue, VideoAccessService, VideoCountersService],
 })
 export class VideosModule {}
