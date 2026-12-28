@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import {
   CommentAccessDeniedException,
@@ -87,8 +88,10 @@ describe('CommentsService', () => {
         CommentsService,
         // Same-module collaborator: real instance over the mocked DataSource / VideoAccessService.
         CommentAccessService,
-        // Videos-owned counter writer: real instance, it only uses the given manager.
+        // Videos-owned counter writer: real instance, it only uses the given manager
+        // (its own repository is only for view_count, unused here).
         VideoCountersService,
+        { provide: getRepositoryToken(Video), useValue: {} },
         { provide: VideoAccessService, useValue: access },
         { provide: DataSource, useValue: dataSource },
       ],

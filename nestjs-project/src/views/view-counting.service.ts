@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { VideoNotReadyException } from '../common/exceptions/domain.exception';
-import { Video } from '../videos/entities/video.entity';
 import { VideoAccessService } from '../videos/video-access.service';
+import { VideoCountersService } from '../videos/video-counters.service';
 import { PROCESSING_STATUS } from '../videos/videos.constants';
 import { ViewDedupStore } from './view-dedup.store';
 
@@ -19,7 +17,7 @@ export class ViewCountingService {
   constructor(
     private readonly access: VideoAccessService,
     private readonly dedup: ViewDedupStore,
-    @InjectRepository(Video) private readonly videos: Repository<Video>,
+    private readonly counters: VideoCountersService,
   ) {}
 
   /**
@@ -39,8 +37,7 @@ export class ViewCountingService {
     );
     if (!isFirstView) return;
 
-    // Atomic `view_count = view_count + 1` — never read-modify-write.
-    await this.videos.increment({ id: video.id }, 'view_count', 1);
+    await this.counters.incrementViewCount(video.id);
   }
 }
 

@@ -1,22 +1,22 @@
 import { createHash } from 'node:crypto';
-import type { Repository } from 'typeorm';
 import {
   VideoNotFoundException,
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
 import type { Video } from '../videos/entities/video.entity';
 import type { VideoAccessService } from '../videos/video-access.service';
+import type { VideoCountersService } from '../videos/video-counters.service';
 import { ViewCountingService } from './view-counting.service';
 import type { ViewDedupStore } from './view-dedup.store';
 
 describe('ViewCountingService', () => {
   const access = { findReadableOrFail: jest.fn() };
   const dedup = { markFirstView: jest.fn() };
-  const videos = { increment: jest.fn() };
+  const counters = { incrementViewCount: jest.fn() };
   const service = new ViewCountingService(
     access as unknown as VideoAccessService,
     dedup as unknown as ViewDedupStore,
-    videos as unknown as Repository<Video>,
+    counters as unknown as VideoCountersService,
   );
 
   const video = {
@@ -61,14 +61,14 @@ describe('ViewCountingService', () => {
       VideoNotReadyException,
     );
     expect(dedup.markFirstView).not.toHaveBeenCalled();
-    expect(videos.increment).not.toHaveBeenCalled();
+    expect(counters.incrementViewCount).not.toHaveBeenCalled();
   });
 
   it('should skip Redis and the counter when the caller owns the video', async () => {
     await service.record('AbC_def-123', { ...anonymous, userId: 'owner-id' });
 
     expect(dedup.markFirstView).not.toHaveBeenCalled();
-    expect(videos.increment).not.toHaveBeenCalled();
+    expect(counters.incrementViewCount).not.toHaveBeenCalled();
   });
 
   it('should key an authenticated viewer by user id', async () => {
@@ -95,11 +95,7 @@ describe('ViewCountingService', () => {
   it('should increment view_count atomically on the first view', async () => {
     await service.record('AbC_def-123', anonymous);
 
-    expect(videos.increment).toHaveBeenCalledWith(
-      { id: 'video-id' },
-      'view_count',
-      1,
-    );
+    expect(counters.incrementViewCount).toHaveBeenCalledWith('video-id');
   });
 
   it('should not increment on a repeated view inside the window', async () => {
@@ -107,6 +103,6 @@ describe('ViewCountingService', () => {
 
     await service.record('AbC_def-123', anonymous);
 
-    expect(videos.increment).not.toHaveBeenCalled();
+    expect(counters.incrementViewCount).not.toHaveBeenCalled();
   });
 });

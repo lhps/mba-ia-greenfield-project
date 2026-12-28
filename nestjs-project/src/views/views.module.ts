@@ -1,11 +1,9 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Redis } from 'ioredis';
 import { AuthModule } from '../auth/auth.module';
 import queueConfig from '../config/queue.config';
 import viewsConfig from '../config/views.config';
-import { Video } from '../videos/entities/video.entity';
 import { VideosModule } from '../videos/videos.module';
 import { REDIS_CLIENT, redisClientProvider } from './redis-client.provider';
 import { VideoViewsController } from './video-views.controller';
@@ -16,8 +14,8 @@ import { ViewDedupStore } from './view-dedup.store';
   imports: [
     ConfigModule.forFeature(viewsConfig),
     ConfigModule.forFeature(queueConfig),
-    TypeOrmModule.forFeature([Video]),
-    // VideoAccessService (read rule); one-way — VideosModule never imports ViewsModule.
+    // VideoAccessService (read rule) and VideoCountersService (view_count);
+    // one-way — VideosModule never imports ViewsModule.
     VideosModule,
     // Provides JwtService for the optional-auth guard.
     AuthModule,
