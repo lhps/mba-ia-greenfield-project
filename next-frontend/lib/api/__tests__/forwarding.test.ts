@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { clientForwardingHeaders, paginationQuery, sessionAuthHeader } from "../forwarding";
+import {
+  clientForwardingHeaders,
+  paginationQuery,
+  sessionAuthHeader,
+  trustedClientAddress,
+} from "../forwarding";
 
 function request(headers: Record<string, string>) {
   return new Request("http://localhost/api/videos/abcDEF12345/views", {
@@ -25,33 +30,54 @@ describe("sessionAuthHeader", () => {
   });
 });
 
-describe("clientForwardingHeaders", () => {
-  it("copies the user agent and forwards the client address", () => {
-    const headers = clientForwardingHeaders(
-      request({ "user-agent": "UA-1", "x-forwarded-for": "203.0.113.7" })
-    );
-    expect(headers).toEqual({ "User-Agent": "UA-1", "X-Forwarded-For": "203.0.113.7" });
+describe("clientForwardingHeaders (TRUSTED_PROXY_HOPS unset → 0)", () => {
+  it("copies the user agent", () => {
+    expect(clientForwardingHeaders(request({ "user-agent": "UA-1" }))).toEqual({
+      "User-Agent": "UA-1",
+    });
   });
 
-  it("uses the last x-forwarded-for entry as the client address", () => {
-    const headers = clientForwardingHeaders(
-      request({ "x-forwarded-for": "10.0.0.1, 198.51.100.2 , 203.0.113.7" })
-    );
-    expect(headers["X-Forwarded-For"]).toBe("203.0.113.7");
+  it("ignores a client-supplied x-forwarded-for, single or multi entry", () => {
+    expect(
+      clientForwardingHeaders(request({ "x-forwarded-for": "203.0.113.7" }))
+    ).not.toHaveProperty("X-Forwarded-For");
+    expect(
+      clientForwardingHeaders(request({ "x-forwarded-for": "6.6.6.6, 203.0.113.7" }))
+    ).not.toHaveProperty("X-Forwarded-For");
   });
 
-  it("falls back to x-real-ip when x-forwarded-for is absent", () => {
-    const headers = clientForwardingHeaders(request({ "x-real-ip": "203.0.113.9" }));
-    expect(headers["X-Forwarded-For"]).toBe("203.0.113.9");
+  it("ignores a client-supplied x-real-ip", () => {
+    expect(clientForwardingHeaders(request({ "x-real-ip": "203.0.113.9" }))).toEqual({});
   });
 
   it("omits headers it has no source for", () => {
     expect(clientForwardingHeaders(request({}))).toEqual({});
   });
+});
 
-  it("does not emit an empty X-Forwarded-For for a blank header", () => {
-    const headers = clientForwardingHeaders(request({ "x-forwarded-for": " , " }));
-    expect(headers).not.toHaveProperty("X-Forwarded-For");
+describe("trustedClientAddress", () => {
+  it("trusts nothing with 0 hops", () => {
+    expect(trustedClientAddress("203.0.113.7", 0)).toBeNull();
+  });
+
+  it("takes the last entry with 1 hop, ignoring forged entries before it", () => {
+    expect(trustedClientAddress("6.6.6.6, 10.0.0.1 , 203.0.113.7", 1)).toBe("203.0.113.7");
+  });
+
+  it("takes the Nth entry from the right with N hops", () => {
+    expect(trustedClientAddress("6.6.6.6, 203.0.113.7, 10.0.0.2", 2)).toBe("203.0.113.7");
+    expect(trustedClientAddress("6.6.6.6, 203.0.113.7, 10.0.0.2, 10.0.0.3", 3)).toBe(
+      "203.0.113.7"
+    );
+  });
+
+  it("returns null when there are fewer entries than trusted hops", () => {
+    expect(trustedClientAddress("203.0.113.7", 2)).toBeNull();
+  });
+
+  it("returns null for an absent or blank header", () => {
+    expect(trustedClientAddress(null, 1)).toBeNull();
+    expect(trustedClientAddress(" , ", 1)).toBeNull();
   });
 });
 

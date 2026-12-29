@@ -34,3 +34,25 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Client address behind proxies (`TRUSTED_PROXY_HOPS`)
+
+The BFF forwards the browser's address upstream (`X-Forwarded-For`) so the API can key
+anonymous view dedup and per-client rate limits on it. Next.js (16.x) only fills
+`X-Forwarded-For` from the socket when the header is **absent**, and gives Route Handlers no
+other access to the socket address — so a handler cannot tell Next's value from one the
+browser forged.
+
+`TRUSTED_PROXY_HOPS` (server env, default `0`) says how many reverse proxies in front of Next
+append the address they saw to `X-Forwarded-For`:
+
+- `0` (default, current compose setup with no proxy) — every incoming `X-Forwarded-For` is
+  treated as forged and **no client address is forwarded**. The API then sees the Next
+  server's address for every visitor: anonymous views from different people with the same
+  User-Agent dedupe together, and auth rate limits are shared by all clients.
+- `N > 0` — the client is the `N`-th entry from the right; anything left of it is ignored.
+
+**Production must run Next behind a reverse proxy that appends (or overwrites) the real
+client address in `X-Forwarded-For`, with `TRUSTED_PROXY_HOPS` set to the number of such
+proxies** (usually `1`). Never set it higher than the real number of proxies — that lets a
+browser choose its own address again.
