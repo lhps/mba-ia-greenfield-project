@@ -53,4 +53,24 @@ describe("POST /api/auth/signup", () => {
     const res = await POST(makeRequest({ email: "x@y.z", password: "pw" }));
     expect(res.status).toBe(422);
   });
+
+  it("forwards the browser client address upstream so throttling is per client", async () => {
+    let forwardedFor: string | null = null;
+    server.use(
+      http.post(`${env.API_URL}/auth/register`, ({ request }) => {
+        forwardedFor = request.headers.get("x-forwarded-for");
+        return HttpResponse.json({ id: "user-fixture-id", email: "alice@example.com" }, { status: 201 });
+      })
+    );
+
+    await POST(
+      new Request("http://localhost/api/auth/signup", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
+        body: JSON.stringify({ email: "alice@example.com", password: "pw" }),
+      })
+    );
+
+    expect(forwardedFor).toBe("203.0.113.7");
+  });
 });

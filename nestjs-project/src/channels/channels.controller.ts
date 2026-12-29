@@ -6,6 +6,7 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -83,6 +84,7 @@ export class ChannelsController {
 
   // Must stay after every `me` route (see class comment).
   @Public()
+  @SkipThrottle()
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':nickname')
   @ApiOperation({

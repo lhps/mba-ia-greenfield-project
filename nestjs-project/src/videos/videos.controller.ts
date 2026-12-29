@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { SkipThrottle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -188,6 +189,7 @@ export class VideosController {
   }
 
   @Public()
+  @SkipThrottle()
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
   @ApiOperation({
@@ -397,6 +399,7 @@ export class VideosController {
   }
 
   @Public()
+  @SkipThrottle()
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':id/suggestions')
   @ApiOperation({
@@ -423,6 +426,7 @@ export class VideosController {
   }
 
   @Public()
+  @SkipThrottle()
   @UseGuards(OptionalJwtAuthGuard)
   @Get(':id/stream')
   @ApiOperation({
