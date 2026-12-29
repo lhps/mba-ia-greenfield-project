@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type SelectQueryBuilder } from 'typeorm';
+import { CategoriesService } from '../categories/categories.service';
 import { ChannelsService } from '../channels/channels.service';
 import type { PanelVideoDto, PanelVideoPageDto } from './dto/panel-video.dto';
 import type {
@@ -13,6 +14,7 @@ import {
   encodeCursor,
   type PublicationCursor,
 } from './pagination-cursor.util';
+import { PublicVideoMapper } from './public-video.mapper';
 import { ThumbnailUrlResolver } from './thumbnail-url.resolver';
 import {
   PROCESSING_STATUS,
@@ -31,7 +33,9 @@ export class VideoListingService {
     @InjectRepository(Video)
     private readonly videos: Repository<Video>,
     private readonly channels: ChannelsService,
+    private readonly categories: CategoriesService,
     private readonly thumbnails: ThumbnailUrlResolver,
+    private readonly publicVideos: PublicVideoMapper,
   ) {}
 
   /** Every video of the caller's channel, any status, newest first (TD-09 offset pagination). */
@@ -73,6 +77,31 @@ export class VideoListingService {
     return this.listPublicPage(
       (query) =>
         query.where('video.channel_id = :channelId', { channelId: channel.id }),
+      after,
+      limit,
+    );
+  }
+
+  /**
+   * Home catalog (phase-07 TD-01, TD-02): the public listing's filters, order
+   * and cursor across every channel, optionally narrowed to one category slug.
+   * An unknown slug throws `CATEGORY_NOT_FOUND` instead of returning an empty page.
+   */
+  async listPublicCatalog(
+    categorySlug: string | undefined,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<PublicVideoPageDto> {
+    const after = cursor === undefined ? null : decodeCursor(cursor);
+    if (categorySlug === undefined) {
+      return this.listPublicPage((query) => query, after, limit);
+    }
+    const category = await this.categories.findBySlugOrFail(categorySlug);
+    return this.listPublicPage(
+      (query) =>
+        query.where('video.category_id = :categoryId', {
+          categoryId: category.id,
+        }),
       after,
       limit,
     );
@@ -147,7 +176,7 @@ export class VideoListingService {
     const page = entities.slice(0, limit);
 
     const items = await Promise.all(
-      page.map((video) => this.toPublicVideo(video)),
+      page.map((video) => this.publicVideos.toPublicVideo(video)),
     );
     return {
       items,
@@ -199,7 +228,9 @@ export class VideoListingService {
       picked.push(...(await fill.getMany()));
     }
 
-    return Promise.all(picked.map((video) => this.toPublicVideo(video)));
+    return Promise.all(
+      picked.map((video) => this.publicVideos.toPublicVideo(video)),
+    );
   }
 
   /** Published + public + ready videos other than `current` — never drafts or unlisted. */
@@ -216,20 +247,6 @@ export class VideoListingService {
       })
       .andWhere('video.published_at IS NOT NULL')
       .andWhere('video.id != :currentId', { currentId: current.id });
-  }
-
-  private async toPublicVideo(video: Video): Promise<PublicVideoDto> {
-    return {
-      public_id: video.public_id,
-      title: video.title,
-      thumbnail_url: await this.thumbnails.resolve(video.thumbnail_key),
-      duration_seconds: video.duration_seconds,
-      // Non-null: the listing query filters `published_at IS NOT NULL`.
-      published_at: (video.published_at as Date).toISOString(),
-      view_count: video.view_count,
-      // Loaded by the listing queries' inner join on `video.channel`.
-      channel: { nickname: video.channel.nickname, name: video.channel.name },
-    };
   }
 
   private async toPanelVideo(video: Video): Promise<PanelVideoDto> {

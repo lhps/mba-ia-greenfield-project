@@ -25,6 +25,15 @@ import {
 @Index(['channel_id', 'published_at', 'public_id'])
 // Suggestions sidebar: same category ordered by view_count, then recency (phase-05 TD-02).
 @Index(['category_id', 'view_count', 'published_at'])
+// Home catalog keyset, with and without category filter (phase-07 TD-01, TD-02).
+@Index('IDX_videos_published_at_public_id', ['published_at', 'public_id'])
+@Index('IDX_videos_category_published_at_public_id', [
+  'category_id',
+  'published_at',
+  'public_id',
+])
+// GIN trigram expression index created by migration AddCatalogSearchIndexes (phase-07 TD-03).
+@Index('IDX_videos_title_trgm', { synchronize: false })
 export class Video {
   @PrimaryGeneratedColumn('uuid')
   id: string;

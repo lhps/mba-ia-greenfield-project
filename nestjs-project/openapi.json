@@ -794,6 +794,79 @@
       }
     },
     "/videos": {
+      "get": {
+        "description": "Home grid: every published, public and ready video of every channel, newest published_at first, optionally filtered by category slug, with keyset pagination: pass the previous `next_cursor` as `cursor` (null on the last page). Not rate limited.",
+        "operationId": "VideoCatalogController_listCatalog",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1–50).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Category slug (e.g. `musica`); an unknown slug returns 404 `CATEGORY_NOT_FOUND`.",
+            "schema": {
+              "example": "musica",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque value from a previous `next_cursor`; omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVideoPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR — malformed cursor, invalid limit or empty category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CATEGORY_NOT_FOUND — no category with this slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the public video catalog",
+        "tags": [
+          "videos"
+        ]
+      },
       "post": {
         "description": "Pre-registers the video as a draft under the caller channel and opens a multipart upload. Bytes are sent directly to storage through presigned part URLs.",
         "operationId": "VideosController_create",
@@ -846,6 +919,96 @@
           }
         ],
         "summary": "Start a video upload",
+        "tags": [
+          "videos"
+        ]
+      }
+    },
+    "/videos/search": {
+      "get": {
+        "description": "Published, public and ready videos whose title, channel name or channel nickname contains `q` (accent- and case-insensitive). Title matches come first, then channel-only matches, newest first in each group, with keyset pagination over a search-specific cursor. Rate limited per client IP (SEARCH_RATE_LIMIT per SEARCH_RATE_TTL_SECONDS).",
+        "operationId": "VideoCatalogController_search",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1–50).",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 24,
+              "type": "number"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Category slug (e.g. `musica`); an unknown slug returns 404 `CATEGORY_NOT_FOUND`.",
+            "schema": {
+              "example": "musica",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Search term, matched against video title, channel name and channel nickname.",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "example": "programacao",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque value from a previous `next_cursor`; omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVideoPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR — q missing or outside 2–100 chars, malformed or non-search cursor, invalid limit or empty category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CATEGORY_NOT_FOUND — no category with this slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many searches from this IP"
+          }
+        },
+        "summary": "Search public videos by title and channel",
         "tags": [
           "videos"
         ]
@@ -2762,6 +2925,87 @@
           "next_cursor"
         ]
       },
+      "PublicVideoChannelDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "example": "my-channel"
+          },
+          "name": {
+            "type": "string",
+            "example": "My Channel"
+          }
+        },
+        "required": [
+          "nickname",
+          "name"
+        ]
+      },
+      "PublicVideoDto": {
+        "type": "object",
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "example": "dQw4w9WgXcQ"
+          },
+          "title": {
+            "type": "string",
+            "example": "My trip to the beach"
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stable public URL (thumbnails/ prefix), presigned GET for legacy keys, or null"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "nullable": true,
+            "example": 2.04
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "view_count": {
+            "type": "integer",
+            "example": 0,
+            "description": "Views counted by POST /videos/:id/views"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/PublicVideoChannelDto"
+          }
+        },
+        "required": [
+          "public_id",
+          "title",
+          "thumbnail_url",
+          "duration_seconds",
+          "published_at",
+          "view_count",
+          "channel"
+        ]
+      },
+      "PublicVideoPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicVideoDto"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque cursor for the next page; null on the last page"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
       "CreateVideoUploadDto": {
         "type": "object",
         "properties": {
@@ -3157,67 +3401,6 @@
           "thumbnail_url"
         ]
       },
-      "PublicVideoChannelDto": {
-        "type": "object",
-        "properties": {
-          "nickname": {
-            "type": "string",
-            "example": "my-channel"
-          },
-          "name": {
-            "type": "string",
-            "example": "My Channel"
-          }
-        },
-        "required": [
-          "nickname",
-          "name"
-        ]
-      },
-      "PublicVideoDto": {
-        "type": "object",
-        "properties": {
-          "public_id": {
-            "type": "string",
-            "example": "dQw4w9WgXcQ"
-          },
-          "title": {
-            "type": "string",
-            "example": "My trip to the beach"
-          },
-          "thumbnail_url": {
-            "type": "string",
-            "nullable": true,
-            "description": "Stable public URL (thumbnails/ prefix), presigned GET for legacy keys, or null"
-          },
-          "duration_seconds": {
-            "type": "number",
-            "nullable": true,
-            "example": 2.04
-          },
-          "published_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "view_count": {
-            "type": "integer",
-            "example": 0,
-            "description": "Views counted by POST /videos/:id/views"
-          },
-          "channel": {
-            "$ref": "#/components/schemas/PublicVideoChannelDto"
-          }
-        },
-        "required": [
-          "public_id",
-          "title",
-          "thumbnail_url",
-          "duration_seconds",
-          "published_at",
-          "view_count",
-          "channel"
-        ]
-      },
       "VideoSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -3362,26 +3545,6 @@
           "page",
           "per_page",
           "total"
-        ]
-      },
-      "PublicVideoPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PublicVideoDto"
-            }
-          },
-          "next_cursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Opaque cursor for the next page; null on the last page"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
         ]
       },
       "SetReactionDto": {

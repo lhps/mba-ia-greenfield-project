@@ -9,6 +9,7 @@ import {
 } from '../common/exceptions/domain.exception';
 import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { VerificationToken } from '../auth/entities/verification-token.entity';
+import { CategoriesModule } from '../categories/categories.module';
 import { Category } from '../categories/entities/category.entity';
 import { ChannelsModule } from '../channels/channels.module';
 import { Channel } from '../channels/entities/channel.entity';
@@ -22,6 +23,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { Video } from './entities/video.entity';
 import { generatePublicId } from './public-id.util';
+import { PublicVideoMapper } from './public-video.mapper';
 import { ThumbnailUrlResolver } from './thumbnail-url.resolver';
 import { VideoListingService } from './video-listing.service';
 import { Subscription } from '../channels/entities/subscription.entity';
@@ -57,9 +59,10 @@ describe('VideoListingService (integration)', () => {
         ),
         TypeOrmModule.forFeature([Video]),
         ChannelsModule,
+        CategoriesModule,
         StorageModule,
       ],
-      providers: [VideoListingService, ThumbnailUrlResolver],
+      providers: [VideoListingService, ThumbnailUrlResolver, PublicVideoMapper],
     }).compile();
     service = module.get(VideoListingService);
     dataSource = module.get(DataSource);
@@ -619,6 +622,111 @@ describe('VideoListingService (integration)', () => {
       await expect(
         service.listSubscriptionFeed(loner.userId, undefined, 24),
       ).resolves.toEqual({ items: [], next_cursor: null });
+    });
+  });
+
+  describe('listPublicCatalog', () => {
+    async function categoryId(slug: string): Promise<string> {
+      const category = await dataSource
+        .getRepository(Category)
+        .findOneByOrFail({ slug });
+      return category.id;
+    }
+
+    /** Published + public + ready unless overridden. */
+    function seedCatalog(
+      channelId: string,
+      publishedAt: string,
+      overrides: Partial<Video> = {},
+    ): Promise<Video> {
+      return seedVideo(channelId, '2026-10-01T10:00:00Z', {
+        processing_status: 'ready',
+        publication_status: 'published',
+        visibility: 'public',
+        published_at: new Date(publishedAt),
+        ...overrides,
+      });
+    }
+
+    it('should list eligible videos of every channel, newest published_at first', async () => {
+      const older = await seedCatalog(ownerChannelId, '2026-11-01T10:00:00Z');
+      const newer = await seedCatalog(otherChannelId, '2026-11-02T10:00:00Z');
+
+      const page = await service.listPublicCatalog(undefined, undefined, 24);
+
+      expect(page.items.map((item) => item.public_id)).toEqual([
+        newer.public_id,
+        older.public_id,
+      ]);
+      expect(page.items[0].channel).toEqual({
+        nickname: 'panel_other',
+        name: 'panel_other',
+      });
+      expect(page.next_cursor).toBeNull();
+    });
+
+    it('should exclude drafts, unlisted and not-ready videos', async () => {
+      const eligible = await seedCatalog(
+        ownerChannelId,
+        '2026-11-01T10:00:00Z',
+      );
+      await seedCatalog(ownerChannelId, '2026-11-02T10:00:00Z', {
+        publication_status: 'draft',
+      });
+      await seedCatalog(ownerChannelId, '2026-11-03T10:00:00Z', {
+        visibility: 'unlisted',
+      });
+      await seedCatalog(ownerChannelId, '2026-11-04T10:00:00Z', {
+        processing_status: 'processing',
+      });
+
+      const page = await service.listPublicCatalog(undefined, undefined, 24);
+
+      expect(page.items.map((item) => item.public_id)).toEqual([
+        eligible.public_id,
+      ]);
+    });
+
+    it('should walk every page exactly once through next_cursor', async () => {
+      const seeded = [
+        await seedCatalog(ownerChannelId, '2026-11-01T10:00:00Z'),
+        await seedCatalog(otherChannelId, '2026-11-02T10:00:00Z'),
+        await seedCatalog(ownerChannelId, '2026-11-03T10:00:00Z'),
+        await seedCatalog(otherChannelId, '2026-11-03T10:00:00Z'),
+        await seedCatalog(ownerChannelId, '2026-11-04T10:00:00Z'),
+      ];
+
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await service.listPublicCatalog(undefined, cursor, 2);
+        seen.push(...page.items.map((item) => item.public_id));
+        cursor = page.next_cursor ?? undefined;
+      } while (cursor !== undefined && seen.length < 20);
+
+      expect(seen).toHaveLength(seeded.length);
+      expect(new Set(seen)).toEqual(new Set(seeded.map((v) => v.public_id)));
+    });
+
+    it('should list only the videos of the given category slug', async () => {
+      const music = await seedCatalog(ownerChannelId, '2026-11-01T10:00:00Z', {
+        category_id: await categoryId('musica'),
+      });
+      await seedCatalog(otherChannelId, '2026-11-02T10:00:00Z', {
+        category_id: await categoryId('jogos'),
+      });
+
+      const page = await service.listPublicCatalog('musica', undefined, 24);
+
+      expect(page.items.map((item) => item.public_id)).toEqual([
+        music.public_id,
+      ]);
+    });
+
+    it('should throw CATEGORY_NOT_FOUND for an unknown category slug', async () => {
+      await expect(
+        service.listPublicCatalog('nao-existe', undefined, 24),
+      ).rejects.toMatchObject({ errorCode: 'CATEGORY_NOT_FOUND' });
     });
   });
 });

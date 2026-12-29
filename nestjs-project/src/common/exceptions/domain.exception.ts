@@ -109,6 +109,13 @@ export class InvalidCategoryException extends DomainException {
   }
 }
 
+/** Unknown category slug on a read route (phase-07 TD-02) — a missing resource, not an invalid body. */
+export class CategoryNotFoundException extends DomainException {
+  constructor() {
+    super('CATEGORY_NOT_FOUND', 404, 'Category not found');
+  }
+}
+
 export class PublishRequirementsNotMetException extends DomainException {
   constructor() {
     super(

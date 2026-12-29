@@ -112,3 +112,30 @@ describe('envValidationSchema — comment rate limit', () => {
     },
   );
 });
+
+describe('envValidationSchema — search rate limit', () => {
+  it('should default to 30 searches per 60 seconds', () => {
+    const { value, error } = validate({}) as {
+      value: Record<string, unknown>;
+      error?: Error;
+    };
+
+    expect(error).toBeUndefined();
+    expect(value).toMatchObject({
+      SEARCH_RATE_LIMIT: 30,
+      SEARCH_RATE_TTL_SECONDS: 60,
+    });
+  });
+
+  it.each([
+    ['SEARCH_RATE_LIMIT', '0'],
+    ['SEARCH_RATE_TTL_SECONDS', '0'],
+    ['SEARCH_RATE_LIMIT', '1.5'],
+    ['SEARCH_RATE_TTL_SECONDS', 'abc'],
+  ])('should reject %s=%p', (key, raw) => {
+    const { error } = validate({ [key]: raw });
+
+    expect(error).toBeDefined();
+    expect(error!.message).toContain(key);
+  });
+});
