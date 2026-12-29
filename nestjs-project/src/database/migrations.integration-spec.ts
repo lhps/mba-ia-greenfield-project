@@ -16,7 +16,16 @@ import { CreateCategories1793764886633 } from './migrations/1793764886633-Create
 import { AddVideoChannelManagement1793794482102 } from './migrations/1793794482102-AddVideoChannelManagement';
 import { AddVideoSuggestionsIndex1793998924959 } from './migrations/1793998924959-AddVideoSuggestionsIndex';
 import { AddSocialInteractions1794432662530 } from './migrations/1794432662530-AddSocialInteractions';
+import { AddCatalogSearchIndexes1798500000000 } from './migrations/1798500000000-AddCatalogSearchIndexes';
 import { createTestDataSource } from '../test/create-test-data-source';
+
+const CATALOG_SEARCH_INDEXES = [
+  'IDX_videos_published_at_public_id',
+  'IDX_videos_category_published_at_public_id',
+  'IDX_videos_title_trgm',
+  'IDX_channels_name_trgm',
+  'IDX_channels_nickname_trgm',
+];
 
 const MANAGED_TABLES = [
   'users',
@@ -91,6 +100,7 @@ describe('Database migrations (integration)', () => {
           AddVideoChannelManagement1793794482102,
           AddVideoSuggestionsIndex1793998924959,
           AddSocialInteractions1794432662530,
+          AddCatalogSearchIndexes1798500000000,
         ],
       },
     );
@@ -106,7 +116,7 @@ describe('Database migrations (integration)', () => {
   });
 
   afterAll(async () => {
-    // Tests run in order: the revert tests undo the three latest migrations and the backfill
+    // Tests run in order: the revert tests undo the four latest migrations and the backfill
     // test re-applies them. Re-apply anyway so the shared DB is fully migrated afterwards.
     await dataSource.runMigrations();
     await dataSource.destroy();
@@ -115,7 +125,7 @@ describe('Database migrations (integration)', () => {
   it('should apply all migrations and create all managed tables', async () => {
     const ranMigrations = await dataSource.runMigrations();
 
-    expect(ranMigrations).toHaveLength(7);
+    expect(ranMigrations).toHaveLength(8);
 
     const result = await dataSource.query<{ table_name: string }[]>(
       `SELECT table_name FROM information_schema.tables
@@ -146,6 +156,44 @@ describe('Database migrations (integration)', () => {
     expect(rows[0].count).toBe('10');
   });
 
+  it('should create the catalog keyset and trigram search indexes', async () => {
+    const rows = await dataSource.query<{ indexname: string }[]>(
+      `SELECT indexname FROM pg_indexes
+       WHERE schemaname = 'public' AND indexname = ANY($1::text[])
+       ORDER BY indexname`,
+      [CATALOG_SEARCH_INDEXES],
+    );
+    expect(rows.map((r) => r.indexname)).toEqual(
+      [...CATALOG_SEARCH_INDEXES].sort(),
+    );
+  });
+
+  it('should create an immutable_unaccent function that strips accents', async () => {
+    const [row] = await dataSource.query<{ value: string }[]>(
+      `SELECT immutable_unaccent('Programação') AS value`,
+    );
+    expect(row.value).toBe('Programacao');
+  });
+
+  it('should revert AddCatalogSearchIndexes and drop its indexes and function', async () => {
+    await dataSource.undoLastMigration();
+
+    const rows = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM pg_indexes
+       WHERE schemaname = 'public' AND indexname = ANY($1::text[])`,
+      [CATALOG_SEARCH_INDEXES],
+    );
+    expect(rows).toHaveLength(0);
+    const functions = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM pg_proc WHERE proname = 'immutable_unaccent'`,
+    );
+    expect(functions).toHaveLength(0);
+    await expect(columnExists(dataSource, 'videos', 'title')).resolves.toBe(
+      true,
+    );
+  });
+
+  // Depends on the previous test: AddCatalogSearchIndexes must be reverted.
   it('should revert AddSocialInteractions and drop the social tables, enum and counters', async () => {
     await dataSource.undoLastMigration();
 

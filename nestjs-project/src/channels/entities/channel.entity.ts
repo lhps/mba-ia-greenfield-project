@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   OneToMany,
   OneToOne,
@@ -12,6 +13,9 @@ import { User } from '../../users/entities/user.entity';
 import { Video } from '../../videos/entities/video.entity';
 
 @Entity('channels')
+// GIN trigram expression indexes created by migration AddCatalogSearchIndexes (phase-07 TD-03).
+@Index('IDX_channels_name_trgm', { synchronize: false })
+@Index('IDX_channels_nickname_trgm', { synchronize: false })
 export class Channel {
   @PrimaryGeneratedColumn('uuid')
   id: string;

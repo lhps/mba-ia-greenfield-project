@@ -38,4 +38,6 @@ export const envValidationSchema = Joi.object({
   VIEW_DEDUP_WINDOW_SECONDS: Joi.number().integer().min(1).default(86400),
   COMMENT_RATE_LIMIT: Joi.number().integer().min(1).default(10),
   COMMENT_RATE_TTL_SECONDS: Joi.number().integer().min(1).default(60),
+  SEARCH_RATE_LIMIT: Joi.number().integer().min(1).default(30),
+  SEARCH_RATE_TTL_SECONDS: Joi.number().integer().min(1).default(60),
 });

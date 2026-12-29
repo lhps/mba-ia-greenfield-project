@@ -295,13 +295,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List the public video catalog
+         * @description Home grid: every published, public and ready video of every channel, newest published_at first, optionally filtered by category slug, with keyset pagination: pass the previous `next_cursor` as `cursor` (null on the last page). Not rate limited.
+         */
+        get: operations["VideoCatalogController_listCatalog"];
         put?: never;
         /**
          * Start a video upload
          * @description Pre-registers the video as a draft under the caller channel and opens a multipart upload. Bytes are sent directly to storage through presigned part URLs.
          */
         post: operations["VideosController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search public videos by title and channel
+         * @description Published, public and ready videos whose title, channel name or channel nickname contains `q` (accent- and case-insensitive). Title matches come first, then channel-only matches, newest first in each group, with keyset pagination over a search-specific cursor. Rate limited per client IP (SEARCH_RATE_LIMIT per SEARCH_RATE_TTL_SECONDS).
+         */
+        get: operations["VideoCatalogController_search"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -795,6 +819,35 @@ export interface components {
             /** @description Opaque cursor for the next page; null on the last page */
             next_cursor: string | null;
         };
+        PublicVideoChannelDto: {
+            /** @example my-channel */
+            nickname: string;
+            /** @example My Channel */
+            name: string;
+        };
+        PublicVideoDto: {
+            /** @example dQw4w9WgXcQ */
+            public_id: string;
+            /** @example My trip to the beach */
+            title: string;
+            /** @description Stable public URL (thumbnails/ prefix), presigned GET for legacy keys, or null */
+            thumbnail_url: string | null;
+            /** @example 2.04 */
+            duration_seconds: number | null;
+            /** Format: date-time */
+            published_at: string;
+            /**
+             * @description Views counted by POST /videos/:id/views
+             * @example 0
+             */
+            view_count: number;
+            channel: components["schemas"]["PublicVideoChannelDto"];
+        };
+        PublicVideoPageDto: {
+            items: components["schemas"]["PublicVideoDto"][];
+            /** @description Opaque cursor for the next page; null on the last page */
+            next_cursor: string | null;
+        };
         CreateVideoUploadDto: {
             /** @description Original file name of the video being uploaded. */
             file_name: string;
@@ -931,30 +984,6 @@ export interface components {
              */
             thumbnail_url: string;
         };
-        PublicVideoChannelDto: {
-            /** @example my-channel */
-            nickname: string;
-            /** @example My Channel */
-            name: string;
-        };
-        PublicVideoDto: {
-            /** @example dQw4w9WgXcQ */
-            public_id: string;
-            /** @example My trip to the beach */
-            title: string;
-            /** @description Stable public URL (thumbnails/ prefix), presigned GET for legacy keys, or null */
-            thumbnail_url: string | null;
-            /** @example 2.04 */
-            duration_seconds: number | null;
-            /** Format: date-time */
-            published_at: string;
-            /**
-             * @description Views counted by POST /videos/:id/views
-             * @example 0
-             */
-            view_count: number;
-            channel: components["schemas"]["PublicVideoChannelDto"];
-        };
         VideoSuggestionsDto: {
             items: components["schemas"]["PublicVideoDto"][];
         };
@@ -1010,11 +1039,6 @@ export interface components {
              * @example 3
              */
             total: number;
-        };
-        PublicVideoPageDto: {
-            items: components["schemas"]["PublicVideoDto"][];
-            /** @description Opaque cursor for the next page; null on the last page */
-            next_cursor: string | null;
         };
         SetReactionDto: {
             /**
@@ -1710,6 +1734,50 @@ export interface operations {
             };
         };
     };
+    VideoCatalogController_listCatalog: {
+        parameters: {
+            query?: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Category slug (e.g. `musica`); an unknown slug returns 404 `CATEGORY_NOT_FOUND`. */
+                category?: string;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicVideoPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — malformed cursor, invalid limit or empty category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description CATEGORY_NOT_FOUND — no category with this slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
     VideosController_create: {
         parameters: {
             query?: never;
@@ -1748,6 +1816,59 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorEnvelope"];
                 };
+            };
+        };
+    };
+    VideoCatalogController_search: {
+        parameters: {
+            query: {
+                /** @description Items per page (1–50). */
+                limit?: number;
+                /** @description Category slug (e.g. `musica`); an unknown slug returns 404 `CATEGORY_NOT_FOUND`. */
+                category?: string;
+                /** @description Search term, matched against video title, channel name and channel nickname. */
+                q: string;
+                /** @description Opaque value from a previous `next_cursor`; omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicVideoPageDto"];
+                };
+            };
+            /** @description VALIDATION_ERROR — q missing or outside 2–100 chars, malformed or non-search cursor, invalid limit or empty category */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description CATEGORY_NOT_FOUND — no category with this slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            /** @description Too many searches from this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

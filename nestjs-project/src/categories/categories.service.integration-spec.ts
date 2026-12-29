@@ -5,6 +5,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CategoryNotFoundException } from '../common/exceptions/domain.exception';
 import { createTestDataSource } from '../test/create-test-data-source';
 import { CategoriesService } from './categories.service';
 import { Category } from './entities/category.entity';
@@ -71,6 +72,24 @@ describe('CategoriesService (integration)', () => {
 
     it('should return null for an unknown slug', async () => {
       await expect(service.findBySlug('inexistente')).resolves.toBeNull();
+    });
+  });
+
+  describe('findBySlugOrFail', () => {
+    it('should return the category for a known slug', async () => {
+      const category = await service.findBySlugOrFail('musica');
+
+      expect(category.name).toBe('Música');
+    });
+
+    it('should throw CATEGORY_NOT_FOUND (404) for an unknown slug', async () => {
+      const attempt = service.findBySlugOrFail('nao-existe');
+
+      await expect(attempt).rejects.toBeInstanceOf(CategoryNotFoundException);
+      await expect(attempt).rejects.toMatchObject({
+        errorCode: 'CATEGORY_NOT_FOUND',
+        httpStatus: 404,
+      });
     });
   });
 });
