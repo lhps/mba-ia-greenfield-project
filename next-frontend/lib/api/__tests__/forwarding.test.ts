@@ -30,7 +30,7 @@ describe("sessionAuthHeader", () => {
   });
 });
 
-describe("clientForwardingHeaders (TRUSTED_PROXY_HOPS unset → 0)", () => {
+describe("clientForwardingHeaders (TRUSTED_PROXY_HOPS 0)", () => {
   it("copies the user agent", () => {
     expect(clientForwardingHeaders(request({ "user-agent": "UA-1" }))).toEqual({
       "User-Agent": "UA-1",

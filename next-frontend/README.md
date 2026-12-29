@@ -46,8 +46,8 @@ browser forged.
 `TRUSTED_PROXY_HOPS` (server env, default `0`) says how many reverse proxies in front of Next
 append the address they saw to `X-Forwarded-For`:
 
-- `0` (default, current compose setup with no proxy) — every incoming `X-Forwarded-For` is
-  treated as forged and **no client address is forwarded**. The API then sees the Next
+- `0` (schema default, used when Next runs with no proxy in front) — every incoming
+  `X-Forwarded-For` is treated as forged and **no client address is forwarded**. The API then sees the Next
   server's address for every visitor: anonymous views from different people with the same
   User-Agent dedupe together, and auth rate limits are shared by all clients.
 - `N > 0` — the client is the `N`-th entry from the right; anything left of it is ignored.
@@ -56,3 +56,16 @@ append the address they saw to `X-Forwarded-For`:
 client address in `X-Forwarded-For`, with `TRUSTED_PROXY_HOPS` set to the number of such
 proxies** (usually `1`). Never set it higher than the real number of proxies — that lets a
 browser choose its own address again.
+
+### Local compose setup
+
+`compose.yaml` runs an nginx `proxy` service (config in `proxy/nginx.conf`) in front of
+`next-frontend` and sets `TRUSTED_PROXY_HOPS=1` on the Next container:
+
+- The browser reaches the app at `http://localhost:3001`, which is the proxy. The Next
+  container publishes no host port, so nothing can skip the proxy.
+- The proxy **overwrites** `X-Forwarded-For` with the socket address it saw, so a header
+  forged by the browser never reaches Next. It also forwards the HMR websocket.
+- Vitest pins `TRUSTED_PROXY_HOPS=0` in `vitest.setup.ts`. Tests that need a trusted hop
+  override it explicitly.
+
