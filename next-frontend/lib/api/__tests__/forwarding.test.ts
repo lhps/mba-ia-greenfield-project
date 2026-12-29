@@ -1,7 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Trusted proxy hops, switchable per test; 0 (the env default) unless a test raises it.
+const proxy = vi.hoisted(() => ({ trustedHops: 0 }));
+vi.mock("@/lib/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    env: new Proxy(actual.env, {
+      get: (target, key, receiver) =>
+        key === "TRUSTED_PROXY_HOPS" ? proxy.trustedHops : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 import {
   clientForwardingHeaders,
+  forwardingHeadersFrom,
   paginationQuery,
   sessionAuthHeader,
   trustedClientAddress,
@@ -96,5 +109,36 @@ describe("paginationQuery", () => {
 
   it("keeps a non-numeric limit as NaN so the API rejects it", () => {
     expect(list("?limit=abc").limit).toBeNaN();
+  });
+});
+
+describe("forwardingHeadersFrom", () => {
+  afterEach(() => {
+    proxy.trustedHops = 0;
+  });
+
+  it("copies the user agent and drops X-Forwarded-For with 0 trusted hops", () => {
+    const incoming = new Headers({ "user-agent": "UA-1", "x-forwarded-for": "203.0.113.7" });
+    expect(forwardingHeadersFrom(incoming)).toEqual({ "User-Agent": "UA-1" });
+  });
+
+  it("forwards the trusted hop's entry with 1 trusted hop, ignoring forged ones", () => {
+    proxy.trustedHops = 1;
+    const incoming = new Headers({
+      "user-agent": "UA-1",
+      "x-forwarded-for": "6.6.6.6, 203.0.113.7",
+    });
+    expect(forwardingHeadersFrom(incoming)).toEqual({
+      "User-Agent": "UA-1",
+      "X-Forwarded-For": "203.0.113.7",
+    });
+  });
+
+  it("gives clientForwardingHeaders the same result for the request's headers", () => {
+    proxy.trustedHops = 1;
+    const values = { "user-agent": "UA-2", "x-forwarded-for": "198.51.100.4" };
+    expect(clientForwardingHeaders(request(values))).toEqual(
+      forwardingHeadersFrom(new Headers(values))
+    );
   });
 });

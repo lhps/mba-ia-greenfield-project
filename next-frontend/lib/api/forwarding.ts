@@ -33,16 +33,19 @@ export function trustedClientAddress(
 // User-Agent + X-Forwarded-For for the anonymous viewer key and per-client throttling: the
 // API trusts exactly one hop and reads the last X-Forwarded-For entry (per
 // phase-05-video-watch/TD-01 revision). The address is omitted when no trusted proxy supplied it.
-export function clientForwardingHeaders(request: Request): Record<string, string> {
+// Shared by Route Handlers (request headers) and Server Components (`await headers()`), so
+// both forward the visitor with the same trust rule (per phase-07-home-search-frontend/TD-05).
+export function forwardingHeadersFrom(incoming: Headers): Record<string, string> {
   const headers: Record<string, string> = {};
-  const userAgent = request.headers.get("user-agent");
+  const userAgent = incoming.get("user-agent");
   if (userAgent) headers["User-Agent"] = userAgent;
-  const address = trustedClientAddress(
-    request.headers.get("x-forwarded-for"),
-    env.TRUSTED_PROXY_HOPS
-  );
+  const address = trustedClientAddress(incoming.get("x-forwarded-for"), env.TRUSTED_PROXY_HOPS);
   if (address) headers["X-Forwarded-For"] = address;
   return headers;
+}
+
+export function clientForwardingHeaders(request: Request): Record<string, string> {
+  return forwardingHeadersFrom(request.headers);
 }
 
 // Keyset pagination params of a BFF list route, forwarded upstream as received: `cursor`

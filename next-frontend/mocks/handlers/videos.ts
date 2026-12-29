@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 
 import type {
   PresignedUrl,
+  PublicVideoPage,
   ReactionState,
   VideoDetail,
   VideoSuggestions,
@@ -10,11 +11,25 @@ import { env } from "@/lib/env";
 import { OTHER_CHANNEL } from "@/mocks/factories/channels";
 import { errorEnvelope, unauthorizedEnvelope, validationEnvelope } from "@/mocks/factories/errors";
 import {
+  buildCatalogPage,
+  buildCategoryList,
+  buildCategoryPage,
   buildDraftVideoDetail,
+  buildFailingNextPage,
   buildPresignedUrl,
+  buildSearchPage,
   buildSuggestionList,
+  buildThrottledNextPage,
   buildVideoDetail,
+  CATALOG_PAGE_2_CURSOR,
+  FAILING_NEXT_CATEGORY_SLUG,
+  FAILING_NEXT_CURSOR,
   FIXTURE_STORAGE_URL,
+  SEARCH_PAGE_2_CURSOR,
+  SEARCH_TERM,
+  THROTTLED_NEXT_CURSOR,
+  THROTTLED_NEXT_SEARCH_TERM,
+  THROTTLED_SEARCH_TERM,
 } from "@/mocks/factories/videos";
 
 // Reserved trigger table by public_id (11 chars; shared with E2E — must not collide with auth triggers).
@@ -72,7 +87,99 @@ function detailFor(id: string): VideoDetail {
   });
 }
 
+// ─── Catalog / search helpers ─────────────────────────────────────────────────
+
+const invalidQuery = (message: string) =>
+  HttpResponse.json(validationEnvelope(message), { status: 400 });
+
+const categoryNotFound = () =>
+  HttpResponse.json(errorEnvelope(404, "CATEGORY_NOT_FOUND", "Category not found"), {
+    status: 404,
+  });
+
+const throttled = () =>
+  HttpResponse.json(
+    { statusCode: 429, message: "ThrottlerException: Too Many Requests" },
+    { status: 429 }
+  );
+
+// The reserved "next page fails once" fixtures alternate failure / success per call, so a
+// retry succeeds and a re-run of the same E2E flow starts with a failure again.
+const nextPageFailures = { catalog: 0, search: 0 };
+function failsThisTime(key: keyof typeof nextPageFailures): boolean {
+  nextPageFailures[key] += 1;
+  return nextPageFailures[key] % 2 === 1;
+}
+
+// `limit` must be an integer 1–50 when present (upstream rule).
+function hasInvalidLimit(params: URLSearchParams): boolean {
+  const raw = params.get("limit");
+  if (raw === null) return false;
+  const limit = Number(raw);
+  return !Number.isInteger(limit) || limit < 1 || limit > 50;
+}
+
+// Returns the cursor, null for the first page, or undefined when it is not one of `valid`.
+function readListCursor(params: URLSearchParams, ...valid: string[]): string | null | undefined {
+  const cursor = params.get("cursor");
+  if (cursor === null || cursor === "") return null;
+  return valid.includes(cursor) ? cursor : undefined;
+}
+
+const knownCategory = (slug: string) => buildCategoryList().some((c) => c.slug === slug);
+
 export const handlers = [
+  // GET /videos — public catalog, newest first, optional category filter.
+  http.get(`${env.API_URL}/videos`, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    if (hasInvalidLimit(params)) return invalidQuery("limit must be between 1 and 50");
+    const category = params.get("category");
+    if (category && !knownCategory(category)) return categoryNotFound();
+
+    if (category === FAILING_NEXT_CATEGORY_SLUG) {
+      const cursor = readListCursor(params, FAILING_NEXT_CURSOR);
+      if (cursor === undefined) return invalidQuery("Pagination cursor is invalid");
+      if (cursor !== null && failsThisTime("catalog")) {
+        return HttpResponse.json(
+          errorEnvelope(500, "INTERNAL_SERVER_ERROR", "Internal server error"),
+          { status: 500 }
+        );
+      }
+      return HttpResponse.json<PublicVideoPage>(buildFailingNextPage(cursor));
+    }
+
+    const cursor = readListCursor(params, CATALOG_PAGE_2_CURSOR);
+    if (cursor === undefined) return invalidQuery("Pagination cursor is invalid");
+    if (category) return HttpResponse.json<PublicVideoPage>(buildCategoryPage(category));
+    return HttpResponse.json<PublicVideoPage>(buildCatalogPage(cursor));
+  }),
+
+  // GET /videos/search — registered before /videos/:id so "search" is not read as an id.
+  http.get(`${env.API_URL}/videos/search`, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const term = (params.get("q") ?? "").trim();
+    if (term.length < 2 || term.length > 100) {
+      return invalidQuery("q must be between 2 and 100 characters");
+    }
+    if (hasInvalidLimit(params)) return invalidQuery("limit must be between 1 and 50");
+    const category = params.get("category");
+    if (category && !knownCategory(category)) return categoryNotFound();
+    if (term === THROTTLED_SEARCH_TERM) return throttled();
+
+    if (term === THROTTLED_NEXT_SEARCH_TERM) {
+      const cursor = readListCursor(params, THROTTLED_NEXT_CURSOR);
+      if (cursor === undefined) return invalidQuery("Pagination cursor is invalid");
+      if (cursor !== null && failsThisTime("search")) return throttled();
+      return HttpResponse.json<PublicVideoPage>(buildThrottledNextPage(cursor));
+    }
+
+    const cursor = readListCursor(params, SEARCH_PAGE_2_CURSOR);
+    if (cursor === undefined || (cursor !== null && term !== SEARCH_TERM)) {
+      return invalidQuery("Pagination cursor is invalid");
+    }
+    return HttpResponse.json<PublicVideoPage>(buildSearchPage(term, cursor));
+  }),
+
   // GET /videos/{id}
   http.get(`${env.API_URL}/videos/:id`, ({ params }) => {
     const id = String(params.id);
