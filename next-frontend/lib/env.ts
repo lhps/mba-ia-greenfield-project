@@ -10,6 +10,10 @@ export const env = createEnv({
   server: {
     API_URL: z.url(),
     SESSION_PASSWORD: z.string().min(32, "SESSION_PASSWORD must be at least 32 characters"),
+    // Reverse proxies in front of Next that append the address they saw to X-Forwarded-For.
+    // 0 (default) = none: any X-Forwarded-For reaching Next may be client-forged, so the BFF
+    // forwards no client address. See README "Client address behind proxies".
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   },
 
   client: {},

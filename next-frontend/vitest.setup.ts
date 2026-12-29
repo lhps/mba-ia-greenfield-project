@@ -19,3 +19,6 @@ if (typeof globalThis.ResizeObserver === "undefined") {
 process.env.API_URL = process.env.API_URL ?? "http://nestjs-api:3000";
 process.env.SESSION_PASSWORD =
   process.env.SESSION_PASSWORD ?? "test-session-secret-that-is-at-least-32ch";
+// compose.yaml sets TRUSTED_PROXY_HOPS=1 for the proxied dev server; tests pin the schema
+// default (0) and override it explicitly where they need a trusted hop.
+process.env.TRUSTED_PROXY_HOPS = "0";

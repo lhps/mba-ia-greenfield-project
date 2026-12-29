@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SessionData } from "@/lib/auth/session";
+import { env } from "@/lib/env";
 
 // Optional bearer for upstream calls: present only for a logged-in session
 // (per phase-02-auth-frontend/TD-02 — tokens live in the iron-session cookie).
@@ -11,26 +12,35 @@ export function sessionAuthHeader(
   return { Authorization: `Bearer ${session.accessToken}` };
 }
 
-// The client address as seen by the Next server. Next fills `x-forwarded-for` from the
-// socket only when the header is absent, so the last entry is the closest hop
-// (a fronting proxy's view, or the socket address).
-function clientAddress(headers: Headers): string | null {
-  const forwarded = headers.get("x-forwarded-for");
-  const last = forwarded
-    ?.split(",")
+// The client address from X-Forwarded-For, trusting only the `trustedHops` proxies in
+// front of Next. Each trusted proxy appends the address it saw, so the client is the
+// `trustedHops`-th entry from the right; entries left of it may be client-forged. With 0
+// trusted hops nothing is trustworthy: Next only fills the header from the socket when it
+// is absent, so a route handler cannot tell Next's value from a forged one.
+export function trustedClientAddress(
+  forwardedFor: string | null,
+  trustedHops: number
+): string | null {
+  if (trustedHops < 1 || !forwardedFor) return null;
+  const entries = forwardedFor
+    .split(",")
     .map((entry) => entry.trim())
-    .filter(Boolean)
-    .at(-1);
-  return last ?? headers.get("x-real-ip")?.trim() ?? null;
+    .filter(Boolean);
+  if (entries.length < trustedHops) return null;
+  return entries[entries.length - trustedHops];
 }
 
-// User-Agent + X-Forwarded-For for the anonymous viewer key: the API trusts exactly one
-// hop and reads the last X-Forwarded-For entry (per phase-05-video-watch/TD-01 revision).
+// User-Agent + X-Forwarded-For for the anonymous viewer key and per-client throttling: the
+// API trusts exactly one hop and reads the last X-Forwarded-For entry (per
+// phase-05-video-watch/TD-01 revision). The address is omitted when no trusted proxy supplied it.
 export function clientForwardingHeaders(request: Request): Record<string, string> {
   const headers: Record<string, string> = {};
   const userAgent = request.headers.get("user-agent");
   if (userAgent) headers["User-Agent"] = userAgent;
-  const address = clientAddress(request.headers);
+  const address = trustedClientAddress(
+    request.headers.get("x-forwarded-for"),
+    env.TRUSTED_PROXY_HOPS
+  );
   if (address) headers["X-Forwarded-For"] = address;
   return headers;
 }

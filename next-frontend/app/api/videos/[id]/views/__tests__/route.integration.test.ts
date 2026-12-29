@@ -1,4 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+
+// Simulate one trusted reverse proxy in front of Next (lib/env is already loaded by the
+// MSW setup file, so override the parsed value rather than process.env).
+vi.mock("@/lib/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    env: new Proxy(actual.env, {
+      get: (target, key, receiver) =>
+        key === "TRUSTED_PROXY_HOPS" ? 1 : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 import { http, HttpResponse } from "msw";
 
 import { env } from "@/lib/env";
@@ -66,6 +78,12 @@ describe("POST /api/videos/[id]/views", () => {
     expect(captured.headers?.get("x-forwarded-for")?.split(",").at(-1)?.trim()).toBe(
       "203.0.113.7"
     );
+  });
+
+  it("forwards only the entry appended by the trusted proxy, not client-forged ones", async () => {
+    const captured = captureUpstreamHeaders();
+    await call("abcDEF12345", { "x-forwarded-for": "6.6.6.6, 203.0.113.7" });
+    expect(captured.headers?.get("x-forwarded-for")).toBe("203.0.113.7");
   });
 
   it("sends the bearer only when the session is logged in", async () => {
