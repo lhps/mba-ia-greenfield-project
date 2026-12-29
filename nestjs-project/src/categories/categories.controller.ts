@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
 import { CategoriesService } from './categories.service';
 import { CategoryListResponseDto } from './dto/category-response.dto';
@@ -10,6 +11,7 @@ export class CategoriesController {
   constructor(private readonly categories: CategoriesService) {}
 
   @Public()
+  @SkipThrottle()
   @Get()
   @ApiOperation({
     summary: 'List video categories',

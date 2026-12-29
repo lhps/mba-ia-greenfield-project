@@ -40,4 +40,24 @@ describe("POST /api/auth/forgot-password", () => {
     const body = await res.json();
     expect(body).toMatchObject({ statusCode: 400, error: "VALIDATION_FAILED" });
   });
+
+  it("forwards the browser client address upstream so throttling is per client", async () => {
+    let forwardedFor: string | null = null;
+    server.use(
+      http.post(`${env.API_URL}/auth/forgot-password`, ({ request }) => {
+        forwardedFor = request.headers.get("x-forwarded-for");
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+
+    await POST(
+      new Request("http://localhost/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
+        body: JSON.stringify({ email: "alice@example.com" }),
+      })
+    );
+
+    expect(forwardedFor).toBe("203.0.113.7");
+  });
 });

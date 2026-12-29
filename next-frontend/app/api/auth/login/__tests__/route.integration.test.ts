@@ -137,4 +137,39 @@ describe("POST /api/auth/login", () => {
       expect((await getSession()).channelSlug).toBe("");
     });
   });
+
+  describe("client address forwarding", () => {
+    it("forwards the browser client address and user agent to POST /auth/login and GET /channels/me", async () => {
+      const seen: Record<string, Headers> = {};
+      server.use(
+        http.post(`${env.API_URL}/auth/login`, ({ request }) => {
+          seen.login = request.headers;
+          return HttpResponse.json({
+            access_token: "fixture-access-token",
+            refresh_token: "fixture-refresh-token",
+          });
+        }),
+        http.get(`${env.API_URL}/channels/me`, ({ request }) => {
+          seen.channel = request.headers;
+          return HttpResponse.json({ statusCode: 404, error: "NOT_FOUND", message: "x", code: null }, { status: 404 });
+        })
+      );
+
+      const request = new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "user-agent": "UA-login",
+          "x-forwarded-for": "203.0.113.7",
+        },
+        body: JSON.stringify({ email: "alice@example.com", password: "pw" }),
+      });
+      const res = await POST(request);
+
+      expect(res.status).toBe(200);
+      expect(seen.login?.get("x-forwarded-for")).toBe("203.0.113.7");
+      expect(seen.login?.get("user-agent")).toBe("UA-login");
+      expect(seen.channel?.get("x-forwarded-for")).toBe("203.0.113.7");
+    });
+  });
 });
