@@ -68,6 +68,17 @@ export type VideoSuggestions =
 
 export type PublicVideo = VideoSuggestions["items"][number];
 
+// Pass-through: PublicVideoPageDto (GET /videos, /videos/search, /me/subscriptions/videos) —
+// { items: PublicVideoDto[], next_cursor }.
+export type PublicVideoPage =
+  paths["/videos"]["get"]["responses"][200]["content"]["application/json"];
+
+// Pass-through: CategoryListResponseDto (GET /categories) — { items: CategoryResponseDto[] }, ordered by name.
+export type CategoryList =
+  paths["/categories"]["get"]["responses"][200]["content"]["application/json"];
+
+export type Category = CategoryList["items"][number];
+
 // Pass-through: PresignedUrlResponseDto (GET /videos/{id}/stream and /download) — { url, expires_at }.
 export type PresignedUrl =
   paths["/videos/{id}/stream"]["get"]["responses"][200]["content"]["application/json"];
@@ -115,7 +126,3 @@ export type SubscribedChannelPage =
   paths["/me/subscriptions"]["get"]["responses"][200]["content"]["application/json"];
 
 export type SubscribedChannel = SubscribedChannelPage["items"][number];
-
-// Pass-through: PublicVideoPageDto (GET /me/subscriptions/videos) — { items: PublicVideoDto[], next_cursor }.
-export type PublicVideoPage =
-  paths["/me/subscriptions/videos"]["get"]["responses"][200]["content"]["application/json"];

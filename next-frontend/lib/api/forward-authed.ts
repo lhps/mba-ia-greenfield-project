@@ -67,3 +67,8 @@ export async function forwardOptionalAuth<T>(call: UpstreamCall<T>): Promise<Res
   if (outcome instanceof Response) return toNextResponse(await call({}));
   return toNextResponse(outcome);
 }
+
+// Anonymous reads (public catalog / search): no bearer, no refresh; status and body pass through.
+export async function forwardPublic<T>(call: UpstreamCall<T>): Promise<Response> {
+  return toNextResponse(await call({}));
+}
