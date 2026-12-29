@@ -1,4 +1,7 @@
+import type { Server } from 'node:http';
+import type { ConfigType } from '@nestjs/config';
 import request from 'supertest';
+import commentsConfig from '../src/config/comments.config';
 import { Video } from '../src/videos/entities/video.entity';
 import {
   createConfirmedUser,
@@ -248,6 +251,31 @@ describe('videos-comments', () => {
       body: 'one too many',
     });
     expect(eleventh.status).toBe(429);
+  });
+
+  test('throttle-concorrente-concede-exatamente-o-limite', async () => {
+    // Parallel POSTs must not all pass a quota check made before any is recorded.
+    const { rateLimit } = ctx.app.get<ConfigType<typeof commentsConfig>>(
+      commentsConfig.KEY,
+    );
+    // Supertest binds an unbound server per request, which breaks when fired concurrently.
+    const httpServer = ctx.app.getHttpServer() as Server;
+    if (!httpServer.listening) {
+      await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+    }
+
+    const responses = await Promise.all(
+      Array.from({ length: rateLimit + 5 }, (_, index) =>
+        postComment(video.public_id, viewerToken, {
+          body: `parallel ${index}`,
+        }),
+      ),
+    );
+
+    const statuses = responses.map((res) => res.status);
+    expect(statuses.filter((status) => status === 201)).toHaveLength(rateLimit);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(5);
+    expect(await commentCount()).toBe(rateLimit);
   });
 
   const seedListing = async () => {

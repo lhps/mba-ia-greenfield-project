@@ -2,9 +2,13 @@ import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { CommentRateLimitInterceptor } from './comment-rate-limit.interceptor';
-import type { CommentRateLimiter } from './comment-rate-limiter';
+import type {
+  CommentQuotaAttempt,
+  CommentRateLimiter,
+} from './comment-rate-limiter';
 
 describe('CommentRateLimitInterceptor', () => {
+  const RESERVED_AT = 1_700_000_000_000;
   const setHeader = jest.fn();
   const context = {
     switchToHttp: () => ({
@@ -12,43 +16,58 @@ describe('CommentRateLimitInterceptor', () => {
       getResponse: () => ({ setHeader }),
     }),
   } as unknown as ExecutionContext;
-  let limiter: jest.Mocked<
-    Pick<CommentRateLimiter, 'retryAfterSeconds' | 'record'>
-  >;
+  let limiter: jest.Mocked<Pick<CommentRateLimiter, 'tryAcquire' | 'release'>>;
   let interceptor: CommentRateLimitInterceptor;
 
   beforeEach(() => {
     setHeader.mockClear();
     limiter = {
-      retryAfterSeconds: jest.fn<number, [string]>(() => 0),
-      record: jest.fn(),
+      tryAcquire: jest.fn<CommentQuotaAttempt, [string]>(() => ({
+        acquired: true,
+        reservedAt: RESERVED_AT,
+      })),
+      release: jest.fn(),
     };
     interceptor = new CommentRateLimitInterceptor(
       limiter as unknown as CommentRateLimiter,
     );
   });
 
-  it('should record a hit for the JWT sub after the handler succeeds', async () => {
-    const next: CallHandler = { handle: () => of({ id: 'comment-1' }) };
+  it('should reserve a slot for the JWT sub before calling the handler', () => {
+    const handle = jest.fn(() => of({ id: 'comment-1' }));
 
-    await firstValueFrom(interceptor.intercept(context, next));
+    interceptor.intercept(context, { handle });
 
-    expect(limiter.record).toHaveBeenCalledWith('user-a');
+    expect(limiter.tryAcquire).toHaveBeenCalledWith('user-a');
+    expect(limiter.tryAcquire.mock.invocationCallOrder[0]).toBeLessThan(
+      handle.mock.invocationCallOrder[0],
+    );
   });
 
-  it('should not record a hit when the handler fails', async () => {
-    const next: CallHandler = {
-      handle: () => throwError(() => new Error('VIDEO_NOT_FOUND')),
-    };
+  it('should keep the slot when the handler succeeds', async () => {
+    const next: CallHandler = { handle: () => of({ id: 'comment-1' }) };
 
     await expect(
       firstValueFrom(interceptor.intercept(context, next)),
-    ).rejects.toThrow('VIDEO_NOT_FOUND');
-    expect(limiter.record).not.toHaveBeenCalled();
+    ).resolves.toEqual({ id: 'comment-1' });
+    expect(limiter.release).not.toHaveBeenCalled();
+  });
+
+  it('should release the reserved slot and rethrow when the handler fails', async () => {
+    const failure = new Error('VIDEO_NOT_FOUND');
+    const next: CallHandler = { handle: () => throwError(() => failure) };
+
+    await expect(
+      firstValueFrom(interceptor.intercept(context, next)),
+    ).rejects.toBe(failure);
+    expect(limiter.release).toHaveBeenCalledWith('user-a', RESERVED_AT);
   });
 
   it('should reject with 429 and Retry-After without calling the handler when the quota is used up', () => {
-    limiter.retryAfterSeconds.mockReturnValue(42);
+    limiter.tryAcquire.mockReturnValue({
+      acquired: false,
+      retryAfterSeconds: 42,
+    });
     const handle = jest.fn();
 
     expect(() => interceptor.intercept(context, { handle })).toThrow(
@@ -56,5 +75,6 @@ describe('CommentRateLimitInterceptor', () => {
     );
     expect(setHeader).toHaveBeenCalledWith('Retry-After', 42);
     expect(handle).not.toHaveBeenCalled();
+    expect(limiter.release).not.toHaveBeenCalled();
   });
 });
